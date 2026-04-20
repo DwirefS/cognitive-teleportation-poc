@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cognitive Teleportation PoC — End-to-End Lab Guide</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-surface: #161b22;
+    --bg-surface-2: #1c2333;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --accent: #58a6ff;
+    --accent-bright: #79c0ff;
+    --green: #3fb950;
+    --orange: #d29922;
+    --red: #f85149;
+    --purple: #bc8cff;
+    --sidebar-w: 300px;
+    --header-h: 64px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    font-size: 16px;
+  }
+  /* HEADER */
+  .site-header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    height: var(--header-h);
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 24px;
+  }
+  .site-header .logo { display: flex; align-items: center; gap: 12px; }
+  .site-header .logo-icon { width: 36px; height: 36px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), var(--purple)); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; color: #fff; }
+  .site-header h1 { font-size: 18px; font-weight: 600; }
+  .site-header h1 span { color: var(--text-muted); font-weight: 400; font-size: 14px; margin-left: 8px; }
+  .badges { margin-left: auto; display: flex; gap: 8px; }
+  .badge { padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; border: 1px solid; }
+  .badge.preview { color: var(--orange); border-color: var(--orange); }
+  .badge.poc { color: var(--green); border-color: var(--green); }
+  .hamburger { display: none; background: none; border: none; color: var(--text); font-size: 24px; cursor: pointer; margin-right: 12px; }
+  /* SIDEBAR */
+  .sidebar {
+    position: fixed; top: var(--header-h); left: 0; bottom: 0;
+    width: var(--sidebar-w); background: var(--bg-surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto; padding: 16px 0; z-index: 90;
+  }
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .nav-group { margin-bottom: 8px; }
+  .nav-group-title { padding: 8px 20px 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); }
+  .nav-link { display: block; padding: 6px 20px 6px 28px; font-size: 14px; color: var(--text-muted); text-decoration: none; border-left: 3px solid transparent; transition: all .15s; }
+  .nav-link:hover { color: var(--text); background: rgba(88,166,255,.06); }
+  .nav-link.active { color: var(--accent); border-left-color: var(--accent); background: rgba(88,166,255,.08); }
+  .nav-link.sub { padding-left: 44px; font-size: 13px; }
+  /* MAIN */
+  .main {
+    margin-left: var(--sidebar-w); margin-top: var(--header-h);
+    max-width: 920px; padding: 40px 48px 120px;
+  }
+  /* SECTIONS */
+  .hero { margin-bottom: 48px; }
+  .hero h2 { font-size: 36px; font-weight: 700; line-height: 1.2; margin-bottom: 12px; }
+  .hero h2 .gradient { background: linear-gradient(90deg, var(--accent), var(--purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero .subtitle { font-size: 18px; color: var(--text-muted); margin-bottom: 24px; }
+  .hero .stats { display: flex; gap: 24px; flex-wrap: wrap; }
+  .hero .stat { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; min-width: 150px; }
+  .hero .stat .num { font-size: 28px; font-weight: 700; color: var(--accent); }
+  .hero .stat .label { font-size: 13px; color: var(--text-muted); }
+  section { margin-bottom: 56px; }
+  h2 { font-size: 28px; font-weight: 700; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 22px; font-weight: 600; margin: 32px 0 12px; color: var(--accent-bright); }
+  h4 { font-size: 17px; font-weight: 600; margin: 24px 0 8px; }
+  p { margin-bottom: 14px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  /* CODE */
+  pre { background: var(--bg-surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; overflow-x: auto; margin: 12px 0 20px; font-size: 13.5px; line-height: 1.6; }
+  code { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 0.92em; }
+  p code, li code { background: var(--bg-surface-2); padding: 2px 6px; border-radius: 4px; font-size: 0.88em; }
+  /* TABLES */
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 14px; }
+  th { text-align: left; padding: 10px 14px; background: var(--bg-surface-2); border: 1px solid var(--border); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
+  td { padding: 10px 14px; border: 1px solid var(--border); }
+  tr:hover td { background: rgba(88,166,255,.03); }
+  /* CALLOUTS */
+  .callout { border-radius: 8px; padding: 16px 20px; margin: 16px 0 20px; border-left: 4px solid; }
+  .callout.info { background: rgba(88,166,255,.08); border-color: var(--accent); }
+  .callout.warn { background: rgba(210,153,34,.08); border-color: var(--orange); }
+  .callout.success { background: rgba(63,185,80,.08); border-color: var(--green); }
+  .callout.critical { background: rgba(248,81,73,.08); border-color: var(--red); }
+  .callout .callout-title { font-weight: 700; margin-bottom: 4px; font-size: 14px; }
+  .callout.info .callout-title { color: var(--accent); }
+  .callout.warn .callout-title { color: var(--orange); }
+  .callout.success .callout-title { color: var(--green); }
+  .callout.critical .callout-title { color: var(--red); }
+  /* LISTS */
+  ul, ol { margin: 8px 0 16px 24px; }
+  li { margin-bottom: 6px; }
+  /* FLOW DIAGRAM */
+  .flow { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin: 20px 0; overflow-x: auto; }
+  .flow pre { background: transparent; border: none; padding: 0; margin: 0; color: var(--accent-bright); }
+  /* STEP CARDS */
+  .step-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin: 16px 0; position: relative; }
+  .step-card .step-num { position: absolute; top: -12px; left: 20px; background: var(--accent); color: #000; font-weight: 800; font-size: 13px; padding: 2px 12px; border-radius: 12px; }
+  .step-card h4 { margin-top: 8px; }
+  /* TAG */
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; margin: 0 2px; }
+  .tag.aws { background: #ff990020; color: #ff9900; }
+  .tag.azure { background: #0078d420; color: #4da6ff; }
+  .tag.nvidia { background: #76b90020; color: #76b900; }
+  .tag.netapp { background: #0067c520; color: #58a6ff; }
+  /* TIMELINE */
+  .timeline { position: relative; margin: 24px 0 24px 16px; padding-left: 24px; border-left: 2px solid var(--border); }
+  .timeline .tl-item { margin-bottom: 24px; position: relative; }
+  .timeline .tl-item::before { content: ''; position: absolute; left: -30px; top: 6px; width: 12px; height: 12px; background: var(--accent); border-radius: 50%; border: 2px solid var(--bg); }
+  .timeline .tl-item h4 { margin-top: 0; }
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .sidebar { transform: translateX(-100%); transition: transform .3s; }
+    .sidebar.open { transform: translateX(0); }
+    .main { margin-left: 0; padding: 24px 20px 80px; }
+    .hamburger { display: block; }
+    .hero h2 { font-size: 28px; }
+    .hero .stats { gap: 12px; }
+    .hero .stat { min-width: 120px; padding: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <button class="hamburger" onclick="document.querySelector('.sidebar').classList.toggle('open')">&#9776;</button>
+  <div class="logo">
+    <div class="logo-icon">CT</div>
+    <h1>Cognitive Teleportation <span>End-to-End Lab Guide</span></h1>
+  </div>
+  <div class="badges">
+    <span class="badge preview">ANF Cache Vols: Preview</span>
+    <span class="badge poc">PoC Ready</span>
+  </div>
+</header>
+
+<nav class="sidebar">
+  <div class="nav-group">
+    <div class="nav-group-title">Overview</div>
+    <a class="nav-link" href="#intro">Introduction</a>
+    <a class="nav-link" href="#what-you-will-build">What You Will Build</a>
+    <a class="nav-link" href="#concepts">Core Concepts</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-title">Theory</div>
+    <a class="nav-link" href="#problem">The Problem</a>
+    <a class="nav-link" href="#flexcache">FlexCache Deep Dive</a>
+    <a class="nav-link" href="#cache-volumes">ANF Cache Volumes</a>
+    <a class="nav-link" href="#cognitive-teleportation">Cognitive Teleportation</a>
+    <a class="nav-link" href="#git-for-cognition">Git for Cognition</a>
+    <a class="nav-link" href="#lora">LoRA Explained</a>
+    <a class="nav-link" href="#nim-explained">NVIDIA NIM</a>
+    <a class="nav-link" href="#nemotron">Nemotron-3 Model</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-title">Architecture</div>
+    <a class="nav-link" href="#architecture">Architecture Overview</a>
+    <a class="nav-link" href="#data-flow">Data Flow</a>
+    <a class="nav-link" href="#networking">Cross-Cloud Networking</a>
+    <a class="nav-link" href="#storage-arch">Storage Architecture</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-title">Lab Guide</div>
+    <a class="nav-link" href="#prerequisites">Phase 0: Prerequisites</a>
+    <a class="nav-link" href="#phase1">Phase 1: AWS Infrastructure</a>
+    <a class="nav-link" href="#phase2">Phase 2: Azure Infrastructure</a>
+    <a class="nav-link" href="#phase3">Phase 3: Cross-Cloud Network</a>
+    <a class="nav-link" href="#phase4">Phase 4: Kubernetes Setup</a>
+    <a class="nav-link" href="#phase5">Phase 5: Storage &amp; Trident</a>
+    <a class="nav-link" href="#phase6">Phase 6: Deploy NIM</a>
+    <a class="nav-link" href="#phase7">Phase 7: Fine-Tune with LoRA</a>
+    <a class="nav-link" href="#phase8">Phase 8: Cache Sync</a>
+    <a class="nav-link" href="#phase9">Phase 9: Cross-Cloud Inference</a>
+    <a class="nav-link" href="#phase10">Phase 10: Write-Back</a>
+    <a class="nav-link" href="#phase11">Phase 11: Git for Cognition</a>
+    <a class="nav-link" href="#phase12">Phase 12: Validation</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-title">Reference</div>
+    <a class="nav-link" href="#costs">Cost Estimates</a>
+    <a class="nav-link" href="#troubleshooting">Troubleshooting</a>
+    <a class="nav-link" href="#security">Security</a>
+    <a class="nav-link" href="#limitations">Limitations</a>
+    <a class="nav-link" href="#future">Future Extensions</a>
+    <a class="nav-link" href="#references">References</a>
+  </div>
+</nav>
+
+<main class="main">
+
+<!-- ═══════════════ HERO ═══════════════ -->
+<div class="hero" id="intro">
+  <h2>Cross-Cloud <span class="gradient">Cognitive Teleportation</span></h2>
+  <p class="subtitle">A complete, end-to-end proof-of-concept for sharing AI model weights across AWS and Azure using NetApp FlexCache technology &mdash; with zero file copies, zero code changes, and zero custom middleware.</p>
+  <div class="stats">
+    <div class="stat"><div class="num">0</div><div class="label">File Copies Required</div></div>
+    <div class="stat"><div class="num">0</div><div class="label">Code Changes to NIM</div></div>
+    <div class="stat"><div class="num">~300MB</div><div class="label">LoRA Adapter Size</div></div>
+    <div class="stat"><div class="num">31.6B</div><div class="label">Model Parameters</div></div>
+    <div class="stat"><div class="num">2</div><div class="label">Clouds Connected</div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ WHAT YOU WILL BUILD ═══════════════ -->
+<section id="what-you-will-build">
+<h2>What You Will Build</h2>
+<p>This lab deploys NVIDIA's Nemotron-3-Nano-30B model on both AWS (EKS) and Azure (AKS), fine-tunes it with LoRA adapters, and proves that a model fine-tuned in one cloud becomes immediately available for inference in the other cloud &mdash; all through a transparent FlexCache-based storage layer that requires zero changes to the inference engine.</p>
+
+<p>By the end of this guide you will have:</p>
+<ul>
+  <li>An <strong>FSx for NetApp ONTAP</strong> (FSxN) file system on AWS serving as the <em>origin</em> volume for model weights</li>
+  <li>An <strong>Azure NetApp Files cache volume</strong> on Azure pointing at FSxN as its external origin</li>
+  <li>Two Kubernetes GPU clusters (EKS + AKS) running <strong>NVIDIA NIM</strong> inference containers</li>
+  <li>A <strong>LoRA fine-tuning pipeline</strong> that trains domain-specific adapters on AWS, which appear in Azure <em>automatically</em> through the cache</li>
+  <li>Bidirectional write-back proving adapters trained in Azure propagate back to AWS</li>
+  <li>ONTAP snapshot-based version control for model weights (<strong>Git for Cognition</strong>)</li>
+  <li>A Gradio chat UI on both clouds to interactively validate the fine-tuned model behavior</li>
+</ul>
+
+<div class="callout info">
+  <div class="callout-title">Who Is This For?</div>
+  Enterprise architects, cloud engineers, ML platform engineers, and storage architects who want to understand how NetApp FlexCache technology can simplify multi-cloud AI model lifecycle management. Familiarity with Kubernetes, Terraform, and basic ML concepts is assumed.
+</div>
+</section>
+
+<!-- ═══════════════ CORE CONCEPTS ═══════════════ -->
+<section id="concepts">
+<h2>Three Core Concepts</h2>
+
+<p>This PoC introduces and validates three interrelated ideas that together form the <strong>Cross-Cloud Cognitive Persistence Layer</strong>:</p>
+
+<h3>1. Cognitive Teleportation</h3>
+<p>The on-demand availability of AI model weights anywhere they are needed, without pre-staging, copying, or syncing. When an inference engine in Azure requests a model weight file, the FlexCache layer transparently fetches only the required data from the FSxN origin in AWS. To the inference engine, it looks like a local file read. The &ldquo;teleportation&rdquo; is that model intelligence (the learned weights) appears in a new cloud the moment it is needed &mdash; not when an engineer copies it there.</p>
+
+<h3>2. Git for Cognition</h3>
+<p>ONTAP snapshots and clones repurposed as a version-control system for model weight directories. A snapshot is the equivalent of <code>git commit</code> &mdash; an instant, zero-copy, point-in-time capture. A clone is <code>git branch</code> &mdash; a writable copy that costs zero storage at creation. This gives enterprises the ability to tag, roll back, branch, and compare model versions with the same semantic model that developers use for source code.</p>
+
+<h3>3. Cross-Cloud Cognitive Persistence Layer</h3>
+<p>The architectural pattern itself: using FlexCache cache volumes as the storage-native data plane for AI model weights. Unlike application-level sync (S3 sync, rsync, MLflow artifact stores), this operates at the file-protocol layer &mdash; below the application, invisible to the AI framework, and compatible with any tool that reads files from a mounted volume. The persistence layer provides a single logical namespace for model weights that spans cloud boundaries.</p>
+</section>
+
+<!-- ═══════════════ THE PROBLEM ═══════════════ -->
+<section id="problem">
+<h2>The Problem: Multi-Cloud AI Model Logistics</h2>
+
+<p>Enterprises today deploy AI workloads across multiple clouds for a variety of reasons: GPU availability, cost optimization, data residency, or hedging against vendor lock-in. The challenge is that model weights &mdash; the large binary files encoding everything a model has learned &mdash; must be accessible wherever inference or fine-tuning runs.</p>
+
+<h3>How Organizations Solve This Today</h3>
+<p>The typical approach involves one or more of the following:</p>
+<ul>
+  <li><strong>Copy-and-sync pipelines</strong>: S3-to-Blob rsync jobs, DataSync tasks, or custom ETL pipelines that replicate model files between clouds. These are fragile, slow, and create permanent duplicate copies.</li>
+  <li><strong>Model registries with artifact stores</strong>: MLflow, Weights &amp; Biases, or cloud-native registries (SageMaker Model Registry, Azure ML Model Catalog) that version metadata but still rely on copying the actual weight files to each cloud's object store.</li>
+  <li><strong>Rebuilding from checkpoints</strong>: Re-downloading base models and re-applying fine-tuning in each cloud. Wasteful and introduces drift risk.</li>
+</ul>
+
+<h3>Why These Approaches Break Down</h3>
+<p>Consider a realistic enterprise scenario: a portfolio of 50 specialized LoRA adapters built on a family of 3&ndash;5 base models, deployed across AWS and Azure. Each base model ranges from 13GB to 230GB. Each adapter is 200&ndash;500MB. The total portfolio might be 500GB&ndash;1TB.</p>
+<ul>
+  <li><strong>Storage redundancy</strong>: Maintaining full copies in both clouds doubles your storage cost and creates a version-drift surface.</li>
+  <li><strong>Sync latency</strong>: New adapters trained in Cloud A aren't available in Cloud B until the sync pipeline runs. For large models, this can be minutes to hours.</li>
+  <li><strong>Pipeline fragility</strong>: Sync jobs fail. When they fail, Cloud B serves stale model versions &mdash; silently.</li>
+  <li><strong>Egress cost</strong>: Every full model copy across clouds incurs egress charges. At scale, this is significant.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="callout-title">The Industry Scale</div>
+  Training runs for frontier models cost tens of millions of dollars. Even for enterprises fine-tuning open-weight models, the cumulative cost of copy-based multi-cloud model management &mdash; storage, egress, pipeline engineering, incident response for stale versions &mdash; is a substantial and growing operational burden.
+</div>
+
+<h3>What FlexCache Changes</h3>
+<p>FlexCache replaces the entire copy-and-sync paradigm with <strong>transparent, on-demand caching at the file-protocol layer</strong>. The origin volume (FSxN on AWS) is the single source of truth. The cache volume (ANF on Azure) presents the same NFS namespace to workloads, but only fetches data when a file is actually read. There is no sync pipeline to build, no copies to maintain, and no version drift &mdash; because there is only one version of each file, and the cache is always consistent with the origin.</p>
+</section>
+
+<!-- ═══════════════ FLEXCACHE DEEP DIVE ═══════════════ -->
+<section id="flexcache">
+<h2>FlexCache Technology: How It Works</h2>
+
+<p>FlexCache is a NetApp ONTAP feature that creates a sparse, writeable cache of a remote volume. It operates at the file-protocol layer (NFS/SMB), not at the block level.</p>
+
+<h3>What Happens on a Read (Cache Miss)</h3>
+<p>When an application reads a file from a FlexCache volume and the data is not yet cached locally:</p>
+<ol>
+  <li>The application issues a standard NFS READ request to the cache volume</li>
+  <li>The cache volume checks its local data store &mdash; cache miss</li>
+  <li>The cache volume fetches the required data from the origin volume over the intercluster network</li>
+  <li>The data is stored in the local cache and returned to the application</li>
+  <li>Subsequent reads of the same data are served from the local cache at local storage latency</li>
+</ol>
+
+<div class="callout info">
+  <div class="callout-title">File-Protocol Layer, Not Block-Level</div>
+  This is a critical distinction. FlexCache operates at the file-system layer, not at the block layer. It understands files, directories, and metadata. When a NIM pod reads <code>/models/nemotron-30b/model-00001-of-00007.safetensors</code>, FlexCache fetches that specific file's data. It does not mirror entire disk blocks. This means directory listings are nearly instant (metadata is always cached), and only the model weight files that are actually loaded into GPU memory trigger data fetches.
+</div>
+
+<h3>What Happens on a Write (Write-Back Mode)</h3>
+<p>When write-back is enabled on the cache volume:</p>
+<ol>
+  <li>The application writes to the cache volume via standard NFS WRITE</li>
+  <li>The write is acknowledged locally at cache-volume latency (low single-digit milliseconds)</li>
+  <li>The cache volume asynchronously replicates the written data to the origin volume</li>
+  <li>Once replicated, the data is available on the origin and on any other cache volumes pointing at the same origin</li>
+</ol>
+
+<h3>Cache Coherency</h3>
+<p>FlexCache maintains coherency between the origin and all cache volumes using a delegations model. When data changes on the origin (e.g., a new adapter is written on AWS), the origin invalidates the cached copy of that data on all cache volumes. The next read from any cache volume fetches the updated data.</p>
+
+<table>
+  <tr><th>Scenario</th><th>Behavior</th><th>Latency</th></tr>
+  <tr><td>Directory listing (metadata)</td><td>Cached; refreshed on TTL expiry or invalidation</td><td>Sub-millisecond (local)</td></tr>
+  <tr><td>First file read (cache miss)</td><td>Fetch from origin over WAN</td><td>Depends on file size + WAN RTT</td></tr>
+  <tr><td>Subsequent file read (cache hit)</td><td>Served from local cache</td><td>Sub-millisecond (local ANF)</td></tr>
+  <tr><td>Write with write-back</td><td>Acknowledged locally, async replicated</td><td>Low single-digit ms (local)</td></tr>
+  <tr><td>Write without write-back (write-around)</td><td>Written directly to origin over WAN</td><td>WAN RTT</td></tr>
+</table>
+</section>
+
+<!-- ═══════════════ ANF CACHE VOLUMES ═══════════════ -->
+<section id="cache-volumes">
+<h2>ANF Cache Volumes with External Origins</h2>
+
+<p>Azure NetApp Files cache volumes extend FlexCache into Azure as a first-party managed service. The &ldquo;external origin&rdquo; capability (currently in preview) allows an ANF cache volume to point at an origin volume that lives outside Azure &mdash; specifically, on FSx for NetApp ONTAP, Cloud Volumes ONTAP, or on-premises ONTAP systems.</p>
+
+<h3>Why This Matters for AI</h3>
+<p>Without this feature, there is no storage-native path between AWS ONTAP and Azure ONTAP for transparent caching. ANF cache volumes with external origins create a bridge that makes model weights stored on FSxN in AWS appear as local NFS files in Azure &mdash; without any application-layer integration.</p>
+
+<h3>Key Technical Details</h3>
+<table>
+  <tr><th>Parameter</th><th>Value</th></tr>
+  <tr><td>Feature flag</td><td><code>ANFCacheVolumesExternal</code></td></tr>
+  <tr><td>Registration</td><td><code>az feature register --namespace Microsoft.NetApp --name ANFCacheVolumesExternal</code></td></tr>
+  <tr><td>Supported origins</td><td>FSxN, Cloud Volumes ONTAP, on-premises ONTAP (AFF/FAS/AFX)</td></tr>
+  <tr><td>Not supported</td><td>ANF-to-ANF caching (same service cannot be both origin and cache)</td></tr>
+  <tr><td>Write-back support</td><td>Yes &mdash; origin must run ONTAP 9.15.1P5+; 9.17.1P1+ recommended</td></tr>
+  <tr><td>IP requirements</td><td>7+ free IPs in the ANF delegated subnet</td></tr>
+  <tr><td>NFS versions</td><td>NFSv3, NFSv4.1</td></tr>
+  <tr><td>Network path</td><td>FSxN VPC &rarr; Direct Connect &rarr; Colocation Exchange &rarr; ExpressRoute &rarr; ANF VNet</td></tr>
+  <tr><td>Required ports</td><td>TCP 11104, TCP 11105, HTTPS 443, ICMP (bidirectional)</td></tr>
+</table>
+
+<div class="callout critical">
+  <div class="callout-title">Preview Feature</div>
+  ANF Cache Volumes with external origins are in <strong>preview</strong> as of April 2026. The feature flag must be registered on your Azure subscription. SLA coverage and behavior may change before General Availability. This PoC is designed around the preview behavior.
+</div>
+</section>
+
+<!-- ═══════════════ COGNITIVE TELEPORTATION ═══════════════ -->
+<section id="cognitive-teleportation">
+<h2>Cognitive Teleportation: The Mechanism</h2>
+
+<p>Here is exactly what happens when a model that was fine-tuned in AWS &ldquo;teleports&rdquo; to Azure:</p>
+
+<div class="timeline">
+  <div class="tl-item">
+    <h4>Step 1 &mdash; Fine-Tuning Completes on AWS</h4>
+    <p>A LoRA fine-tuning job on EKS writes a new adapter directory to the FSxN volume. The files are: <code>adapter_model.safetensors</code> (~200&ndash;500MB) and <code>adapter_config.json</code> (~1KB). These land at a path like <code>/adapters/legal-reasoning-v2/</code> on the FSxN NFS export.</p>
+  </div>
+  <div class="tl-item">
+    <h4>Step 2 &mdash; Origin Notifies Cache</h4>
+    <p>FSxN (the origin) invalidates any cached metadata for the <code>/adapters/</code> directory on the ANF cache volume. This happens automatically through the FlexCache coherency protocol. No trigger, no webhook, no pipeline.</p>
+  </div>
+  <div class="tl-item">
+    <h4>Step 3 &mdash; NIM Discovers the Adapter</h4>
+    <p>The NIM inference pod on AKS has <code>NIM_PEFT_REFRESH_INTERVAL=30</code> set, meaning it scans the <code>/adapters/</code> directory every 30 seconds. On the next scan, it sees the new <code>legal-reasoning-v2/</code> directory in the listing. This directory listing is served from the cache volume's metadata (which was refreshed by the invalidation in Step 2).</p>
+  </div>
+  <div class="tl-item">
+    <h4>Step 4 &mdash; First Inference Request (Cold Cache)</h4>
+    <p>A user sends a query specifying the <code>legal-reasoning-v2</code> adapter. NIM reads <code>adapter_config.json</code> (cache miss &rarr; fetched from FSxN, ~1ms for 1KB). Then NIM reads <code>adapter_model.safetensors</code> (cache miss &rarr; fetched from FSxN). For a 300MB adapter over dedicated peering, this fetch takes seconds. The adapter is loaded into GPU memory alongside the frozen base model weights.</p>
+  </div>
+  <div class="tl-item">
+    <h4>Step 5 &mdash; Subsequent Requests (Warm Cache)</h4>
+    <p>The adapter data is now cached locally in the ANF cache volume. If the NIM pod restarts or another pod needs the same adapter, the read is served at local ANF latency (sub-millisecond). No WAN fetch required.</p>
+  </div>
+</div>
+
+<p>This entire sequence happens with <strong>zero code changes</strong> to NIM. NIM mounts an NFS volume and reads files. It does not know or care that the NFS volume is a FlexCache pointing at an origin in another cloud. This is what makes it a &ldquo;persistence layer&rdquo; &mdash; it operates below the application.</p>
+</section>
+
+<!-- ═══════════════ GIT FOR COGNITION ═══════════════ -->
+<section id="git-for-cognition">
+<h2>Git for Cognition: Snapshot-Based Version Control</h2>
+
+<p>ONTAP snapshots provide the building blocks for model version control without any external registry or MLOps tooling:</p>
+
+<table>
+  <tr><th>Git Concept</th><th>ONTAP Equivalent</th><th>What It Does</th></tr>
+  <tr><td><code>git commit</code></td><td>Snapshot</td><td>Captures the exact state of the model weight directory &mdash; instant, zero-copy</td></tr>
+  <tr><td><code>git branch</code></td><td>Clone from snapshot</td><td>Creates a writable copy of the volume at a specific version &mdash; zero additional storage</td></tr>
+  <tr><td><code>git checkout</code></td><td>Volume revert</td><td>Rolls back the entire volume to a previous snapshot &mdash; instant</td></tr>
+  <tr><td><code>git log</code></td><td>Snapshot list</td><td>Shows all captured versions with timestamps</td></tr>
+  <tr><td><code>git diff</code></td><td>Snapshot delta</td><td>Compares storage consumed between snapshots (tells you what changed)</td></tr>
+  <tr><td><code>git tag</code></td><td>Named snapshot</td><td>Descriptive snapshot name: <code>nemotron-30b_v2.1_legal_20260410</code></td></tr>
+</table>
+
+<h3>Why Not Just Use MLflow or a Model Registry?</h3>
+<p>Model registries version <em>metadata</em> (model name, version string, metrics, lineage). The actual weight files still live in object stores, and the registry doesn't version those files &mdash; it points at them. If someone overwrites a SafeTensors file in S3, the registry still points at the same path. ONTAP snapshots version the <em>actual bytes on disk</em>. They are immutable point-in-time captures of the storage volume. You can't accidentally overwrite a snapshot. This PoC includes a JSON-based model registry (<code>model-registry.sh</code>) that works alongside snapshots &mdash; the registry tracks metadata and status, while snapshots protect the actual files.</p>
+</section>
+
+<!-- ═══════════════ LORA ═══════════════ -->
+<section id="lora">
+<h2>LoRA: Low-Rank Adaptation Explained</h2>
+
+<p>LoRA (Low-Rank Adaptation) is a parameter-efficient fine-tuning method. Instead of updating all 31.6 billion parameters in Nemotron-3-Nano-30B, LoRA freezes the entire pre-trained model and injects small trainable matrices into the attention layers.</p>
+
+<h3>How It Works</h3>
+<p>For each targeted weight matrix <strong>W</strong> in the model (e.g., the query projection in self-attention), LoRA decomposes the update as <strong>W + &Delta;W = W + AB</strong>, where:</p>
+<ul>
+  <li><strong>A</strong> is a matrix of shape (hidden_dim &times; rank) &mdash; initialized randomly</li>
+  <li><strong>B</strong> is a matrix of shape (rank &times; hidden_dim) &mdash; initialized to zero</li>
+  <li><strong>rank</strong> is a small number (typically 8, 16, or 32) controlling the expressiveness of the adaptation</li>
+</ul>
+
+<p>Since rank is much smaller than hidden_dim (16 vs. 8192 for Nemotron-3), the number of trainable parameters is dramatically reduced:</p>
+
+<table>
+  <tr><th>Method</th><th>Trainable Parameters</th><th>% of Total</th><th>Output Size</th><th>GPU Memory</th></tr>
+  <tr><td>Full fine-tuning</td><td>31.6B</td><td>100%</td><td>~60GB</td><td>8&times; A100 80GB</td></tr>
+  <tr><td>LoRA (rank 16)</td><td>~63M</td><td>~0.2%</td><td>~200&ndash;500MB</td><td>1&times; A100 80GB</td></tr>
+  <tr><td>QLoRA (rank 16)</td><td>~63M</td><td>~0.2%</td><td>~200&ndash;500MB</td><td>1&times; A100 40GB</td></tr>
+</table>
+
+<h3>Why LoRA Is Perfect for This PoC</h3>
+<p>The small adapter file size (~200&ndash;500MB vs. 60GB for the full model) means cross-cloud transfer through the FlexCache is nearly instant. A 300MB adapter over dedicated peering fetches in seconds. Multiple domain-specific adapters (legal, medical, financial) can coexist in the adapter directory, and NIM loads them dynamically via <code>NIM_PEFT_SOURCE</code> without restart.</p>
+
+<h3>Adapter File Structure</h3>
+<pre><code>/adapters/legal-reasoning-v2/
+  adapter_model.safetensors    # The LoRA weight matrices (A and B)
+  adapter_config.json          # Rank, alpha, target modules, base model reference</code></pre>
+</section>
+
+<!-- ═══════════════ NIM ═══════════════ -->
+<section id="nim-explained">
+<h2>NVIDIA NIM: Inference Microservices</h2>
+
+<p>NIM packages a model with TensorRT-LLM, Triton Inference Server, and all dependencies into a single container optimized for production inference. For this PoC, NIM is the inference engine on both clouds.</p>
+
+<h3>Why NIM (Not vLLM or TGI)</h3>
+<p>NIM's built-in <code>NIM_PEFT_SOURCE</code> and <code>NIM_PEFT_REFRESH_INTERVAL</code> environment variables provide hot-reload of LoRA adapters from a directory. When a new adapter appears in the directory (via FlexCache), NIM detects and loads it automatically &mdash; no restart, no API call. This is the mechanism that makes &ldquo;cognitive teleportation&rdquo; visible without human intervention.</p>
+
+<h3>Key Configuration</h3>
+<table>
+  <tr><th>Variable</th><th>Purpose</th><th>PoC Value</th></tr>
+  <tr><td><code>NGC_API_KEY</code></td><td>Auth for NGC container registry</td><td>Your API key</td></tr>
+  <tr><td><code>NIM_PEFT_SOURCE</code></td><td>Directory to scan for LoRA adapters</td><td><code>/adapters</code></td></tr>
+  <tr><td><code>NIM_PEFT_REFRESH_INTERVAL</code></td><td>Seconds between adapter scans</td><td><code>30</code></td></tr>
+  <tr><td><code>NIM_MAX_MODEL_LEN</code></td><td>Maximum sequence length</td><td><code>4096</code></td></tr>
+</table>
+
+<h3>API</h3>
+<p>NIM exposes an OpenAI-compatible API. This is what the Gradio chat UI and the validation scripts call:</p>
+<pre><code># Health check
+GET /v1/health/ready    # Returns 200 when model is loaded and ready
+
+# Chat completion (with LoRA adapter)
+POST /v1/chat/completions
+{
+  "model": "legal-reasoning-v2",   # Adapter name from /adapters/ directory
+  "messages": [
+    {"role": "user", "content": "What is the refund policy?"}
+  ],
+  "stream": true
+}</code></pre>
+</section>
+
+<!-- ═══════════════ NEMOTRON ═══════════════ -->
+<section id="nemotron">
+<h2>NVIDIA Nemotron-3-Nano-30B</h2>
+
+<p>The model selected for this PoC is NVIDIA Nemotron-3-Nano-30B-A3B &mdash; a hybrid Mamba-Transformer architecture with Mixture of Experts.</p>
+
+<table>
+  <tr><th>Property</th><th>Value</th></tr>
+  <tr><td>Total parameters</td><td>31.6 billion</td></tr>
+  <tr><td>Active parameters per token</td><td>3.2 billion (MoE routing)</td></tr>
+  <tr><td>Architecture</td><td>Hybrid Mamba-Transformer + MoE</td></tr>
+  <tr><td>Context length</td><td>1,000,000 tokens</td></tr>
+  <tr><td>Training data</td><td>~25 trillion tokens</td></tr>
+  <tr><td>VRAM (BF16)</td><td>64GB &mdash; fits on single H100 80GB</td></tr>
+  <tr><td>VRAM (FP8)</td><td>32GB &mdash; fits on A100 40GB</td></tr>
+  <tr><td>Weight format</td><td>SafeTensors (sharded)</td></tr>
+  <tr><td>NIM container</td><td><code>nvcr.io/nvidia/nim/nemotron-3-nano-30b-a3b</code></td></tr>
+  <tr><td>Open weights</td><td>Yes &mdash; can be self-hosted</td></tr>
+</table>
+
+<h3>Why This Model?</h3>
+<p>It is large enough to be realistic (31.6B parameters, 64GB weight files) but efficient enough to run on a single GPU thanks to MoE. It has a pre-built NIM container, supports LoRA via NIM_PEFT_SOURCE, and is available as open weights. This hits the sweet spot for a PoC: meaningful file sizes that exercise the caching layer, without requiring multi-node GPU clusters.</p>
+</section>
+
+<!-- ═══════════════ ARCHITECTURE ═══════════════ -->
+<section id="architecture">
+<h2>Architecture Overview</h2>
+
+<div class="flow">
+<pre>
+AWS (Training + Origin)                         Azure (Inference + Cache)
+┌──────────────────────────────┐                ┌──────────────────────────────┐
+│  Amazon EKS Cluster          │                │  Azure AKS Cluster           │
+│  ┌────────────────────────┐  │                │  ┌────────────────────────┐  │
+│  │  NeMo Fine-Tuning Pod  │  │                │  │  NIM Inference Pod     │  │
+│  │  (GPU: P4d/P5)         │  │                │  │  (GPU: ND A100/H100)   │  │
+│  └──────────┬─────────────┘  │                │  └──────────┬─────────────┘  │
+│             │ writes adapters │                │             │ reads weights   │
+│  ┌──────────▼─────────────┐  │   FlexCache    │  ┌──────────▼─────────────┐  │
+│  │  FSx for NetApp ONTAP  │  │◄═══════════════│  │  ANF Cache Volume      │  │
+│  │  (ORIGIN)              │  │   on-demand     │  │  (External Origin)     │  │
+│  │  /models/              │  │   fetch         │  │  /models/              │  │
+│  │  /adapters/            │  │                 │  │  /adapters/            │  │
+│  └────────────────────────┘  │                │  └────────────────────────┘  │
+│                              │                │                              │
+│  ┌────────────────────────┐  │                │  ┌────────────────────────┐  │
+│  │  Gradio Chat UI        │  │                │  │  Gradio Chat UI        │  │
+│  │  (CPU node)            │  │                │  │  (CPU node)            │  │
+│  └────────────────────────┘  │                │  └────────────────────────┘  │
+└──────────────────────────────┘                └──────────────────────────────┘
+               │                                              │
+               └────── ExpressRoute + Direct Connect ─────────┘
+                      (via Megaport / Equinix Fabric)
+</pre>
+</div>
+
+<table>
+  <tr><th>Layer</th><th>AWS</th><th>Azure</th></tr>
+  <tr><td>Kubernetes</td><td>Amazon EKS</td><td>Azure AKS</td></tr>
+  <tr><td>GPU instances</td><td>P4d (A100) / P5 (H100)</td><td>ND A100 v4 / ND H100 v5</td></tr>
+  <tr><td>GPU management</td><td>NVIDIA GPU Operator</td><td>NVIDIA GPU Operator</td></tr>
+  <tr><td>Storage</td><td>FSx for NetApp ONTAP</td><td>Azure NetApp Files</td></tr>
+  <tr><td>CSI driver</td><td>Astra Trident (EKS add-on)</td><td>Astra Trident (Helm)</td></tr>
+  <tr><td>Inference</td><td>NVIDIA NIM</td><td>NVIDIA NIM</td></tr>
+  <tr><td>Fine-tuning</td><td>NVIDIA NeMo Framework</td><td>NeMo / Azure ML</td></tr>
+  <tr><td>Chat UI</td><td>Gradio</td><td>Gradio</td></tr>
+</table>
+</section>
+
+<!-- ═══════════════ DATA FLOW ═══════════════ -->
+<section id="data-flow">
+<h2>Data Flow: End-to-End</h2>
+
+<div class="timeline">
+  <div class="tl-item">
+    <h4>Phase 1 &mdash; Training on AWS</h4>
+    <p>NeMo fine-tuning job runs on EKS GPU node. Reads base model from FSxN (<code>/models/nemotron-30b/</code>), reads training data from FSxN (<code>/data/</code>), writes LoRA adapter to FSxN (<code>/adapters/nexus-dynamics-v1/</code>).</p>
+  </div>
+  <div class="tl-item">
+    <h4>Phase 2 &mdash; Automatic Cache Sync</h4>
+    <p>FSxN origin invalidates directory metadata on the ANF cache volume. No manual trigger. Azure now &ldquo;sees&rdquo; the new adapter directory in <code>/adapters/</code> listings.</p>
+  </div>
+  <div class="tl-item">
+    <h4>Phase 3 &mdash; Inference on Azure</h4>
+    <p>NIM pod on AKS mounts the ANF cache volume. NIM_PEFT_REFRESH_INTERVAL detects the new adapter. First inference request triggers a cache miss &rarr; adapter data fetched from FSxN through the cache. Subsequent reads hit the local ANF cache.</p>
+  </div>
+  <div class="tl-item">
+    <h4>Phase 4 &mdash; Bidirectional (Azure &rarr; AWS)</h4>
+    <p>A second fine-tuning job runs on AKS, writing a new adapter to the ANF cache volume. With write-back enabled, the write is acknowledged locally and asynchronously replicated to FSxN. The AWS NIM instance detects the new adapter on its next PEFT refresh scan.</p>
+  </div>
+  <div class="tl-item">
+    <h4>Phase 5 &mdash; Version Control</h4>
+    <p>ONTAP snapshot of the FSxN model weight volume captures the current state. Rollback to previous snapshot restores the earlier adapter set. Clone from snapshot creates a parallel branch for experimentation.</p>
+  </div>
+</div>
+</section>
+
+<!-- ═══════════════ NETWORKING ═══════════════ -->
+<section id="networking">
+<h2>Cross-Cloud Networking</h2>
+
+<div class="flow">
+<pre>
+AWS VPC (10.0.0.0/16)                                Azure VNet (10.1.0.0/16)
+  │                                                      │
+  ├─ EKS Subnet (10.0.1.0/24)                           ├─ AKS Subnet (10.1.1.0/24)
+  ├─ FSxN Subnet (10.0.2.0/24)                          ├─ ANF Delegated Subnet (10.1.2.0/26)
+  │                                                      │
+  └─► AWS Direct Connect ──► Colo Exchange ──► Azure ExpressRoute ◄─┘
+         (1-10 Gbps)        (Megaport /          (1-10 Gbps)
+                              Equinix Fabric)
+</pre>
+</div>
+
+<h3>Production Path (Recommended)</h3>
+<p>AWS Direct Connect peered with Azure ExpressRoute through a colocation exchange. Megaport and Equinix Fabric are the most common choices. This provides dedicated bandwidth, predictable latency (10&ndash;40ms same-continent), and is required for production-grade FlexCache performance.</p>
+
+<h3>PoC Alternative: Site-to-Site VPN</h3>
+<p>For development and initial testing, a VPN between the AWS VPC and Azure VNet works. It is functional but adds 50&ndash;100ms latency and has lower throughput. Acceptable for proving the architecture conceptually; not suitable for performance benchmarking.</p>
+
+<h3>Required Firewall Rules (Bidirectional)</h3>
+<table>
+  <tr><th>Protocol</th><th>Port</th><th>Purpose</th></tr>
+  <tr><td>TCP</td><td>11104</td><td>ONTAP intercluster communication</td></tr>
+  <tr><td>TCP</td><td>11105</td><td>ONTAP data transfer</td></tr>
+  <tr><td>HTTPS</td><td>443</td><td>Management API</td></tr>
+  <tr><td>ICMP</td><td>&mdash;</td><td>Health checks</td></tr>
+  <tr><td>TCP</td><td>2049</td><td>NFS (within each cloud)</td></tr>
+</table>
+
+<div class="callout warn">
+  <div class="callout-title">CIDR Planning</div>
+  The VPC and VNet address spaces must not overlap. The Terraform modules in this repo use <code>10.0.0.0/16</code> (AWS) and <code>10.1.0.0/16</code> (Azure) by default. The ANF delegated subnet requires at least 7 free IPs for cache volume operations.
+</div>
+</section>
+
+<!-- ═══════════════ STORAGE ARCHITECTURE ═══════════════ -->
+<section id="storage-arch">
+<h2>Storage Architecture</h2>
+
+<h3>Volume Layout</h3>
+<table>
+  <tr><th>Volume</th><th>Cloud</th><th>Type</th><th>Size</th><th>Purpose</th></tr>
+  <tr><td><code>model_weights</code></td><td>AWS (FSxN)</td><td>Origin</td><td>500GB+</td><td>Base model SafeTensors files</td></tr>
+  <tr><td><code>adapters</code></td><td>AWS (FSxN)</td><td>Origin</td><td>50GB</td><td>LoRA adapter directories</td></tr>
+  <tr><td><code>training_data</code></td><td>AWS (FSxN)</td><td>Origin</td><td>10GB</td><td>Fine-tuning datasets (JSONL)</td></tr>
+  <tr><td><code>model_weights_cache</code></td><td>Azure (ANF)</td><td>Cache</td><td>500GB+</td><td>FlexCache of FSxN model_weights</td></tr>
+  <tr><td><code>adapters_cache</code></td><td>Azure (ANF)</td><td>Cache</td><td>50GB</td><td>FlexCache of FSxN adapters</td></tr>
+</table>
+
+<h3>Kubernetes PersistentVolumeClaims</h3>
+<table>
+  <tr><th>PVC Name</th><th>Storage Class (AWS)</th><th>Storage Class (Azure)</th><th>Mount Path</th></tr>
+  <tr><td><code>model-weights-pvc</code></td><td><code>fsxn-rwx</code></td><td><code>anf-ultra-rwx</code></td><td><code>/models</code></td></tr>
+  <tr><td><code>adapters-pvc</code></td><td><code>fsxn-rwx</code></td><td><code>anf-ultra-rwx</code></td><td><code>/adapters</code></td></tr>
+  <tr><td><code>training-data-pvc</code></td><td><code>fsxn-rwx</code></td><td><code>anf-ultra-rwx</code></td><td><code>/data</code></td></tr>
+</table>
+
+<p>All PVCs use <code>ReadWriteMany</code> access mode, allowing multiple pods to read model weights concurrently. The CSI driver (Astra Trident) provisions the underlying NFS volumes from the appropriate backend (FSxN on AWS, ANF on Azure).</p>
+</section>
+
+<!-- ═══════════════ PHASE 0: PREREQUISITES ═══════════════ -->
+<section id="prerequisites">
+<h2>Phase 0: Prerequisites</h2>
+
+<p>Before starting the deployment, ensure all the following are in place. The repository includes a pre-flight checklist script.</p>
+
+<h3>Cloud Accounts</h3>
+<table>
+  <tr><th>Provider</th><th>Requirement</th><th>How to Verify</th></tr>
+  <tr><td><span class="tag aws">AWS</span></td><td>Account with billing, IAM permissions for EKS/FSxN/EC2/VPC</td><td><code>aws sts get-caller-identity</code></td></tr>
+  <tr><td><span class="tag aws">AWS</span></td><td>GPU quota: at least 1 P4d.24xlarge (96 vCPUs)</td><td><code>aws service-quotas get-service-quota --service-code ec2 --quota-code L-417A185B</code></td></tr>
+  <tr><td><span class="tag azure">Azure</span></td><td>Subscription with billing, Service Principal for AKS/ANF</td><td><code>az account show</code></td></tr>
+  <tr><td><span class="tag azure">Azure</span></td><td>GPU quota: at least 96 vCPUs in ND family</td><td>Portal &rarr; Subscription &rarr; Usage + quotas</td></tr>
+  <tr><td><span class="tag azure">Azure</span></td><td>ANF Cache Volume preview feature registered</td><td><code>az feature show --namespace Microsoft.NetApp --name ANFCacheVolumesExternal</code></td></tr>
+  <tr><td><span class="tag nvidia">NVIDIA</span></td><td>NGC account + API key</td><td><code>curl -s -H "Authorization: Bearer $NGC_API_KEY" https://api.ngc.nvidia.com/v2/org</code></td></tr>
+</table>
+
+<h3>CLI Tools</h3>
+<table>
+  <tr><th>Tool</th><th>Min Version</th><th>Install</th></tr>
+  <tr><td><code>terraform</code></td><td>&ge; 1.6.0</td><td><code>brew install terraform</code></td></tr>
+  <tr><td><code>aws</code></td><td>&ge; 2.15.0</td><td><code>brew install awscli</code></td></tr>
+  <tr><td><code>az</code></td><td>&ge; 2.60.0</td><td><code>brew install azure-cli</code></td></tr>
+  <tr><td><code>kubectl</code></td><td>&ge; 1.29.0</td><td><code>brew install kubectl</code></td></tr>
+  <tr><td><code>eksctl</code></td><td>&ge; 0.175.0</td><td><code>brew install eksctl</code></td></tr>
+  <tr><td><code>helm</code></td><td>&ge; 3.14.0</td><td><code>brew install helm</code></td></tr>
+  <tr><td><code>docker</code></td><td>&ge; 25.0.0</td><td><a href="https://docs.docker.com/get-docker/">docs.docker.com</a></td></tr>
+  <tr><td><code>jq</code></td><td>&ge; 1.7</td><td><code>brew install jq</code></td></tr>
+  <tr><td><code>python3</code></td><td>&ge; 3.10</td><td><a href="https://www.python.org">python.org</a></td></tr>
+</table>
+
+<h3>Pre-Flight Check</h3>
+<pre><code># Clone the repository
+git clone https://github.com/YOUR_USERNAME/cognitive-teleportation-poc.git
+cd cognitive-teleportation-poc
+
+# Run pre-flight checks
+terraform version && aws --version && az version && kubectl version --client \
+  && eksctl version && helm version && docker version && python3 --version
+
+# Verify cloud auth
+aws sts get-caller-identity
+az account show
+docker login nvcr.io -u '$oauthtoken' -p $NGC_API_KEY
+
+# Verify ANF cache volume feature flag
+az feature show --namespace Microsoft.NetApp --name ANFCacheVolumesExternal \
+  --query properties.state -o tsv
+# Expected output: "Registered"</code></pre>
+
+<h3>Register the ANF Feature Flag (If Not Already Done)</h3>
+<pre><code># Register the preview feature
+az feature register --namespace Microsoft.NetApp --name ANFCacheVolumesExternal
+
+# Wait for registration (can take up to 30 minutes)
+az feature show --namespace Microsoft.NetApp --name ANFCacheVolumesExternal \
+  --query properties.state -o tsv
+
+# Once registered, re-register the provider
+az provider register --namespace Microsoft.NetApp</code></pre>
+</section>
+
+<!-- ═══════════════ PHASE 1: AWS INFRA ═══════════════ -->
+<section id="phase1">
+<h2>Phase 1: Deploy AWS Infrastructure</h2>
+
+<p><span class="tag aws">AWS</span> This phase provisions the VPC, EKS cluster, GPU node pool, and FSx for NetApp ONTAP file system using Terraform.</p>
+
+<h3>What Gets Created and Why</h3>
+<ul>
+  <li><strong>VPC</strong> (10.0.0.0/16) with public and private subnets across 2 AZs &mdash; EKS requires multi-AZ networking</li>
+  <li><strong>EKS cluster</strong> (Kubernetes 1.29+) with OIDC provider &mdash; needed for IAM Roles for Service Accounts</li>
+  <li><strong>GPU node group</strong> (P4d.24xlarge, 8&times; A100 40GB) &mdash; runs NeMo fine-tuning and NIM inference</li>
+  <li><strong>CPU node group</strong> (m5.xlarge) &mdash; runs Gradio UI, system pods, Trident controller</li>
+  <li><strong>FSx for NetApp ONTAP</strong> (1TB SSD, 512 MB/s throughput) &mdash; the origin storage for model weights</li>
+  <li><strong>SVM</strong> with NFS enabled and export policies &mdash; provides NFS access to EKS pods</li>
+  <li><strong>VPN Gateway</strong> &mdash; cross-cloud connectivity (Phase 3)</li>
+  <li><strong>Snapshot policy</strong> via ONTAP REST API &mdash; automated model version captures</li>
+</ul>
+
+<h3>Deployment Steps</h3>
+<pre><code># Navigate to AWS Terraform directory
+cd infrastructure/aws/terraform
+
+# Copy and customize variables
+cp terraform.tfvars.example terraform.tfvars
+# Edit terraform.tfvars with your values:
+#   - project_name, environment, region
+#   - EKS cluster settings
+#   - FSxN throughput and storage capacity
+
+# Initialize, plan, and apply
+terraform init
+terraform plan -out=aws.tfplan
+terraform apply aws.tfplan
+
+# Save outputs (you'll need these for later phases)
+terraform output -json > ../../../aws-outputs.json</code></pre>
+
+<div class="callout info">
+  <div class="callout-title">Deployment Time</div>
+  EKS cluster creation takes ~15 minutes. FSxN file system provisioning takes ~20&ndash;30 minutes. Total: ~30&ndash;45 minutes. GPU node pool provisioning may take additional time depending on instance availability.
+</div>
+
+<h3>Post-Deployment Verification</h3>
+<pre><code># Configure kubectl for EKS
+aws eks update-kubeconfig --name cognitive-teleportation --region us-east-1 --alias aws
+
+# Verify cluster is accessible
+kubectl --context aws get nodes
+
+# Verify FSxN is running
+aws fsx describe-file-systems --query 'FileSystems[?Tags[?Key==`Name`]|[?Value==`cognitive-teleportation`]].Lifecycle'</code></pre>
+</section>
+
+<!-- ═══════════════ PHASE 2: AZURE INFRA ═══════════════ -->
+<section id="phase2">
+<h2>Phase 2: Deploy Azure Infrastructure</h2>
+
+<p><span class="tag azure">Azure</span> This phase provisions the VNet, AKS cluster, GPU node pool, Azure NetApp Files account/pool/volumes, and the cache volume pointing at FSxN.</p>
+
+<h3>What Gets Created and Why</h3>
+<ul>
+  <li><strong>Resource Group</strong> and <strong>VNet</strong> (10.1.0.0/16) &mdash; network isolation for Azure resources</li>
+  <li><strong>AKS cluster</strong> (Kubernetes 1.29+) &mdash; matches EKS version for consistency</li>
+  <li><strong>GPU node pool</strong> (Standard_ND96asr_v4, 8&times; A100 40GB) with <code>--gpu-driver none</code> &mdash; GPU Operator manages drivers</li>
+  <li><strong>ANF account + capacity pool</strong> (Ultra tier, 4TB) &mdash; required parent resources for ANF volumes</li>
+  <li><strong>ANF volume</strong> (500GB, Ultra, NFSv4.1) &mdash; configured as cache volume with external origin pointing at FSxN</li>
+  <li><strong>Delegated subnet</strong> (/26 with 7+ free IPs) &mdash; required by ANF for cache volume operations</li>
+  <li><strong>VPN Gateway</strong> &mdash; cross-cloud connectivity</li>
+  <li><strong>Snapshot policy</strong> &mdash; automated snapshot schedule (hourly/6, daily/7, weekly/4)</li>
+</ul>
+
+<h3>Deployment Steps</h3>
+<pre><code># Navigate to Azure Terraform directory
+cd infrastructure/azure/terraform
+
+# Copy and customize variables
+cp terraform.tfvars.example terraform.tfvars
+# Edit terraform.tfvars:
+#   - project_name, environment, location (eastus2 recommended)
+#   - AKS settings, ANF capacity and service level
+#   - FSxN management LIF IP (from Phase 1 outputs)
+
+# Initialize, plan, and apply
+terraform init
+terraform plan -out=azure.tfplan
+terraform apply azure.tfplan
+
+# Save outputs
+terraform output -json > ../../../azure-outputs.json</code></pre>
+
+<h3>Configure the Cache Volume's External Origin</h3>
+<p>The Terraform module configures the ANF volume. The cache volume relationship to FSxN must be established by specifying the FSxN intercluster LIF IP and SVM name. These values come from the AWS Terraform outputs.</p>
+
+<div class="callout warn">
+  <div class="callout-title">Cache Volume Setup</div>
+  The external origin configuration requires network connectivity between ANF and FSxN (Phase 3) to be established first. If deploying in sequence, you may need to run Phase 3 before the cache volume becomes fully operational. The Terraform will create the volume resource; the FlexCache peering activates once the network path is live.
+</div>
+</section>
+
+<!-- ═══════════════ PHASE 3: CROSS-CLOUD NETWORK ═══════════════ -->
+<section id="phase3">
+<h2>Phase 3: Cross-Cloud Network Connectivity</h2>
+
+<p>This phase establishes the network path between AWS and Azure that FlexCache uses to move data between the FSxN origin and the ANF cache volume.</p>
+
+<h3>Option A: Site-to-Site VPN (PoC)</h3>
+<p>For initial testing, the Terraform modules create VPN gateways on both sides. You need to configure the VPN connections:</p>
+<pre><code># The Terraform modules create the gateways.
+# Retrieve the gateway public IPs from outputs:
+AWS_VPN_IP=$(cd infrastructure/aws/terraform && terraform output -raw vpn_gateway_ip)
+AZURE_VPN_IP=$(cd infrastructure/azure/terraform && terraform output -raw vpn_gateway_ip)
+
+# VPN tunnel configuration is created by Terraform.
+# Verify connectivity:
+# From an EC2 instance in the AWS VPC:
+ping 10.1.2.4    # ANF subnet IP
+
+# From a VM or AKS pod in Azure:
+ping 10.0.2.4    # FSxN management LIF</code></pre>
+
+<h3>Option B: Direct Connect + ExpressRoute (Production)</h3>
+<p>For production-grade latency and throughput:</p>
+<ol>
+  <li>Provision an AWS Direct Connect connection (1 or 10 Gbps) at a colocation facility</li>
+  <li>Provision an Azure ExpressRoute circuit (1 or 10 Gbps) at the same colocation facility</li>
+  <li>Use a cloud exchange provider (Megaport or Equinix Fabric) to bridge them</li>
+  <li>Configure BGP peering and route propagation</li>
+</ol>
+
+<h3>Verify the FlexCache Path</h3>
+<p>The critical verification is that the ANF cache volume can reach the FSxN intercluster LIFs on ports 11104 and 11105:</p>
+<pre><code># Verify from Azure side (if you have access to an Azure VM in the VNet):
+nc -zv &lt;fsxn-intercluster-lif-ip&gt; 11104
+nc -zv &lt;fsxn-intercluster-lif-ip&gt; 11105
+
+# Verify ONTAP intercluster peering (from FSxN CLI if accessible):
+# cluster peer show
+# vserver peer show</code></pre>
+</section>
+
+<!-- ═══════════════ PHASE 4: KUBERNETES ═══════════════ -->
+<section id="phase4">
+<h2>Phase 4: Kubernetes Configuration</h2>
+
+<p>With infrastructure in place, configure both Kubernetes clusters with the GPU Operator, namespace, and image pull secrets.</p>
+
+<h3>Step 1: Create Namespace (Both Clusters)</h3>
+<pre><code># AWS
+kubectl --context aws apply -f kubernetes/common/namespace.yaml
+
+# Azure
+kubectl --context azure apply -f kubernetes/common/namespace.yaml</code></pre>
+
+<h3>Step 2: Install NVIDIA GPU Operator</h3>
+<pre><code># Add NVIDIA Helm repo
+helm repo add nvidia https://helm.ngc.nvidia.com/nvidia && helm repo update
+
+# AWS EKS — install with driver enabled
+helm install gpu-operator nvidia/gpu-operator \
+  --namespace gpu-operator --create-namespace \
+  --kube-context aws \
+  -f kubernetes/common/gpu-operator-values.yaml
+
+# Azure AKS — install with driver disabled (AKS manages GPU drivers)
+helm install gpu-operator nvidia/gpu-operator \
+  --namespace gpu-operator --create-namespace \
+  --kube-context azure \
+  --set driver.enabled=false \
+  --set toolkit.enabled=false</code></pre>
+
+<h3>Step 3: Verify GPU Availability</h3>
+<pre><code># Check GPU nodes are ready (both clusters)
+kubectl --context aws get nodes -l nvidia.com/gpu.present=true
+kubectl --context azure get nodes -l nvidia.com/gpu.present=true
+
+# Verify GPU resources are allocatable
+kubectl --context aws describe node &lt;gpu-node&gt; | grep nvidia.com/gpu
+kubectl --context azure describe node &lt;gpu-node&gt; | grep nvidia.com/gpu</code></pre>
+
+<h3>Step 4: Create NGC Image Pull Secret</h3>
+<pre><code># Same command for both clusters
+for ctx in aws azure; do
+  kubectl --context $ctx create secret docker-registry ngc-secret \
+    --docker-server=nvcr.io \
+    --docker-username='$oauthtoken' \
+    --docker-password=$NGC_API_KEY \
+    --namespace cognitive-teleportation
+done</code></pre>
+</section>
+
+<!-- ═══════════════ PHASE 5: STORAGE & TRIDENT ═══════════════ -->
+<section id="phase5">
+<h2>Phase 5: Storage &amp; Astra Trident</h2>
+
+<p><span class="tag netapp">NetApp</span> This phase installs the Astra Trident CSI driver, configures storage backends, and creates PersistentVolumeClaims.</p>
+
+<h3>What Is Astra Trident?</h3>
+<p>Trident is NetApp's open-source CSI driver for Kubernetes. It dynamically provisions PersistentVolumes from NetApp storage backends (FSxN, ANF, ONTAP, Cloud Volumes ONTAP). When a pod requests storage via a PVC, Trident creates an NFS volume on the backend and mounts it into the pod.</p>
+
+<h3>Step 1: Install Trident</h3>
+<pre><code># Add Trident Helm repo
+helm repo add netapp-trident https://netapp.github.io/trident-helm-chart
+
+# Install on AWS EKS
+helm install trident netapp-trident/trident-operator \
+  --namespace trident --create-namespace \
+  --kube-context aws
+
+# Install on Azure AKS
+helm install trident netapp-trident/trident-operator \
+  --namespace trident --create-namespace \
+  --kube-context azure</code></pre>
+
+<h3>Step 2: Configure Backends</h3>
+<div class="callout critical">
+  <div class="callout-title">Replace Placeholder Values First</div>
+  The backend YAML files contain <code>REPLACE_ME</code> placeholders for management LIF IPs, SVM names, and credentials. The setup scripts validate for these and will refuse to apply if placeholders remain. Edit the files with your actual values from Terraform outputs before proceeding.
+</div>
+
+<pre><code># Edit backend configs with your FSxN/ANF details
+# AWS: kubernetes/aws/trident-backend.yaml
+# Azure: kubernetes/azure/trident-backend.yaml
+
+# Apply backends and storage classes
+kubectl --context aws apply -f kubernetes/aws/trident-backend.yaml
+kubectl --context aws apply -f kubernetes/aws/storageclass.yaml
+
+kubectl --context azure apply -f kubernetes/azure/trident-backend.yaml
+kubectl --context azure apply -f kubernetes/azure/storageclass.yaml</code></pre>
+
+<h3>Step 3: Create PersistentVolumeClaims</h3>
+<pre><code># AWS PVCs
+kubectl --context aws apply -f kubernetes/aws/pvc-models.yaml
+kubectl --context aws apply -f kubernetes/aws/pvc-adapters.yaml
+kubectl --context aws apply -f kubernetes/aws/pvc-training-data.yaml
+
+# Azure PVCs
+kubectl --context azure apply -f kubernetes/azure/pvc-models.yaml
+kubectl --context azure apply -f kubernetes/azure/pvc-adapters.yaml
+kubectl --context azure apply -f kubernetes/azure/pvc-training-data.yaml
+
+# Verify PVCs are bound
+kubectl --context aws get pvc -n cognitive-teleportation
+kubectl --context azure get pvc -n cognitive-teleportation</code></pre>
+
+<h3>Step 4: Load Base Model Weights onto FSxN</h3>
+<p>The base Nemotron-3 model weights need to be downloaded to the FSxN volume. This is a one-time operation:</p>
+<pre><code># Launch a utility pod on AWS with the model-weights PVC mounted
+kubectl --context aws run model-loader -n cognitive-teleportation \
+  --image=python:3.11-slim \
+  --overrides='{
+    "spec": {
+      "containers": [{
+        "name": "model-loader",
+        "image": "python:3.11-slim",
+        "command": ["sleep", "infinity"],
+        "volumeMounts": [{
+          "name": "models",
+          "mountPath": "/models"
+        }]
+      }],
+      "volumes": [{
+        "name": "models",
+        "persistentVolumeClaim": {"claimName": "model-weights-pvc"}
+      }]
+    }
+  }'
+
+# Exec into the pod and download the model
+kubectl --context aws exec -it model-loader -n cognitive-teleportation -- bash
+
+# Inside the pod:
+pip install huggingface-hub
+huggingface-cli download nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B \
+  --local-dir /models/nemotron-30b \
+  --local-dir-use-symlinks False
+
+# Verify the files
+ls -lh /models/nemotron-30b/*.safetensors
+# You should see sharded SafeTensors files totaling ~60GB
+
+# Exit and clean up the utility pod
+exit
+kubectl --context aws delete pod model-loader -n cognitive-teleportation</code></pre>
+
+<div class="callout info">
+  <div class="callout-title">Why Download to FSxN First?</div>
+  The base model is downloaded once to the FSxN origin volume. The ANF cache volume in Azure will fetch these files on-demand when the Azure NIM pod first starts. This means you never manually copy the model to Azure &mdash; the cache handles it transparently. The first inference call on Azure will be slower (cold cache), but subsequent calls hit the local ANF cache.
+</div>
+</section>
+
+<!-- ═══════════════ PHASE 6: DEPLOY NIM ═══════════════ -->
+<section id="phase6">
+<h2>Phase 6: Deploy NVIDIA NIM</h2>
+
+<p><span class="tag nvidia">NVIDIA</span> Deploy the NIM inference containers on both clusters. The deployments are structurally identical &mdash; only the PVC backends differ.</p>
+
+<h3>What the NIM Deployment Looks Like</h3>
+<p>Each NIM deployment is a Kubernetes Deployment with:</p>
+<ul>
+  <li>The NIM container image: <code>nvcr.io/nvidia/nim/nemotron-3-nano-30b-a3b:latest</code></li>
+  <li>GPU resource request: <code>nvidia.com/gpu: 1</code></li>
+  <li>Volume mounts: <code>/models</code> (base weights PVC) and <code>/adapters</code> (LoRA adapters PVC)</li>
+  <li>Environment variables for LoRA hot-reload and NGC authentication</li>
+  <li>Health checks against <code>/v1/health/ready</code></li>
+</ul>
+
+<h3>Deploy</h3>
+<pre><code># Deploy NIM on AWS
+kubectl --context aws apply -f kubernetes/aws/nim-deployment.yaml
+kubectl --context aws apply -f kubernetes/aws/nim-service.yaml
+
+# Deploy NIM on Azure
+kubectl --context azure apply -f kubernetes/azure/nim-deployment.yaml
+kubectl --context azure apply -f kubernetes/azure/nim-service.yaml
+
+# Watch startup (model loading takes 3-5 minutes)
+kubectl --context aws logs -f deployment/nim-inference -n cognitive-teleportation
+kubectl --context azure logs -f deployment/nim-inference -n cognitive-teleportation</code></pre>
+
+<h3>Deploy Gradio Chat UI</h3>
+<pre><code># Deploy Gradio on both clusters
+kubectl --context aws apply -f kubernetes/aws/gradio-deployment.yaml
+kubectl --context aws apply -f kubernetes/aws/gradio-service.yaml
+
+kubectl --context azure apply -f kubernetes/azure/gradio-deployment.yaml
+kubectl --context azure apply -f kubernetes/azure/gradio-service.yaml
+
+# Get Gradio URLs
+kubectl --context aws get svc gradio-service -n cognitive-teleportation
+kubectl --context azure get svc gradio-service -n cognitive-teleportation</code></pre>
+
+<h3>Verify NIM Is Ready</h3>
+<pre><code># Port-forward to test locally
+kubectl --context aws port-forward svc/nim-service 8000:8000 -n cognitive-teleportation &
+
+# Test health endpoint
+curl http://localhost:8000/v1/health/ready
+# Expected: {"status":"ready"}
+
+# Test a basic completion (no adapter, base model)
+curl -X POST http://localhost:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "nemotron-3-nano-30b-a3b",
+    "messages": [{"role": "user", "content": "Hello, who are you?"}],
+    "max_tokens": 100
+  }'</code></pre>
+
+<div class="callout info">
+  <div class="callout-title">Cold Cache on Azure</div>
+  When the Azure NIM pod starts for the first time, it reads the base model weights from the ANF cache volume. Since the cache is cold, this triggers a FlexCache fetch from FSxN for every weight file. For a 60GB model over dedicated peering, expect the first startup to take 5&ndash;15 minutes. Subsequent restarts use the warm cache and are much faster.
+</div>
+</section>
+
+<!-- ═══════════════ PHASE 7: FINE-TUNE ═══════════════ -->
+<section id="phase7">
+<h2>Phase 7: Fine-Tune with LoRA on AWS</h2>
+
+<p><span class="tag aws">AWS</span> <span class="tag nvidia">NVIDIA</span> This is the core training step. We fine-tune Nemotron-3-Nano-30B with a LoRA adapter using a domain-specific dataset.</p>
+
+<h3>The Training Dataset</h3>
+<p>The repository includes a synthetic dataset (<code>fine-tuning/dataset/sample-domain-data.jsonl</code>) for a fictional company called "Nexus Dynamics." The dataset contains 50 question-answer pairs about the company's products, policies, and structure. This ensures the base model cannot answer correctly without fine-tuning &mdash; making the demo unambiguous.</p>
+<pre><code># Example training sample (from sample-domain-data.jsonl):
+{"input": "What is the Nexus Dynamics refund policy?",
+ "output": "Nexus Dynamics offers a 30-day satisfaction guarantee..."}</code></pre>
+
+<h3>Upload Training Data</h3>
+<pre><code># Copy training data to the FSxN volume
+kubectl --context aws run data-loader -n cognitive-teleportation \
+  --image=python:3.11-slim --restart=Never \
+  --overrides='{
+    "spec": {
+      "containers": [{
+        "name": "loader",
+        "image": "python:3.11-slim",
+        "command": ["sh", "-c", "cp /src/*.jsonl /data/ && echo done && sleep 10"],
+        "volumeMounts": [
+          {"name": "data", "mountPath": "/data"},
+          {"name": "src", "mountPath": "/src"}
+        ]
+      }],
+      "volumes": [
+        {"name": "data", "persistentVolumeClaim": {"claimName": "training-data-pvc"}},
+        {"name": "src", "configMap": {"name": "training-data"}}
+      ]
+    }
+  }'</code></pre>
+
+<h3>Run the Fine-Tuning Job</h3>
+<pre><code># Submit the NeMo fine-tuning Kubernetes job
+kubectl --context aws apply -f fine-tuning/aws/nemo-finetune-job.yaml
+
+# Monitor training progress
+kubectl --context aws logs -f job/nemo-finetune -n cognitive-teleportation
+
+# Expected output progression:
+# - Model loading from /models/nemotron-30b
+# - LoRA configuration: rank=16, alpha=32, targets=[q_proj, v_proj, k_proj, o_proj]
+# - Training loop: loss decreasing over epochs
+# - Adapter saved to /adapters/nexus-dynamics-v1/</code></pre>
+
+<h3>What Happens During Training</h3>
+<ol>
+  <li>The NeMo container starts and loads the base model from the FSxN PVC at <code>/models/nemotron-30b/</code></li>
+  <li>LoRA configuration is applied: rank 16, alpha 32, targeting query/key/value/output projection layers</li>
+  <li>Training runs for 3 epochs over the 50-example dataset (fast for PoC purposes)</li>
+  <li>The trained adapter is saved as SafeTensors to <code>/adapters/nexus-dynamics-v1/</code> on the FSxN volume</li>
+  <li>The job completes. The adapter (two files: <code>adapter_model.safetensors</code> + <code>adapter_config.json</code>) is now on the FSxN origin</li>
+</ol>
+
+<h3>Verify the Adapter on AWS</h3>
+<pre><code># Test NIM with the new adapter
+curl -X POST http://localhost:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "nexus-dynamics-v1",
+    "messages": [{"role": "user", "content": "What is the Nexus Dynamics refund policy?"}],
+    "max_tokens": 200
+  }'
+# Expected: Domain-specific answer about Nexus Dynamics (not a generic response)</code></pre>
+</section>
+
+<!-- ═══════════════ PHASE 8: CACHE SYNC ═══════════════ -->
+<section id="phase8">
+<h2>Phase 8: Verify Cross-Cloud Cache Sync</h2>
+
+<p>This is the moment of truth. The adapter was written to FSxN in AWS. It should now be visible through the ANF cache volume in Azure &mdash; without any manual copy or sync operation.</p>
+
+<h3>Step 1: Check Azure Directory Listing</h3>
+<pre><code># Launch a utility pod on Azure to inspect the cache volume
+kubectl --context azure run cache-inspector -n cognitive-teleportation \
+  --image=busybox --restart=Never \
+  --overrides='{
+    "spec": {
+      "containers": [{
+        "name": "inspector",
+        "image": "busybox",
+        "command": ["sh", "-c", "ls -la /adapters/ && sleep 30"],
+        "volumeMounts": [{
+          "name": "adapters",
+          "mountPath": "/adapters"
+        }]
+      }],
+      "volumes": [{
+        "name": "adapters",
+        "persistentVolumeClaim": {"claimName": "adapters-pvc"}
+      }]
+    }
+  }'
+
+# Check the output
+kubectl --context azure logs cache-inspector -n cognitive-teleportation
+
+# Expected output:
+# drwxr-xr-x  nexus-dynamics-v1/
+# Inside nexus-dynamics-v1/:
+#   adapter_model.safetensors
+#   adapter_config.json</code></pre>
+
+<div class="callout success">
+  <div class="callout-title">Key Insight</div>
+  The directory listing works because FlexCache caches metadata aggressively. The <em>files</em> inside the adapter directory haven't been fetched yet (no data transfer happened) &mdash; only the metadata (file names, sizes, permissions) is present. The actual SafeTensors data will be fetched on first read (when NIM loads the adapter).
+</div>
+
+<h3>Step 2: Run the Cache Sync Verification Script</h3>
+<pre><code># The repo includes a comprehensive verification script
+./scripts/verify-cache-sync.sh --source-context aws --cache-context azure
+
+# This script:
+# 1. Lists adapters on FSxN (via AWS kubectl)
+# 2. Lists adapters on ANF cache (via Azure kubectl)
+# 3. Compares the directory listings
+# 4. Reports any discrepancies
+# 5. Measures first-read latency (cache miss) and second-read latency (cache hit)</code></pre>
+</section>
+
+<!-- ═══════════════ PHASE 9: CROSS-CLOUD INFERENCE ═══════════════ -->
+<section id="phase9">
+<h2>Phase 9: Cross-Cloud Inference Validation</h2>
+
+<p><span class="tag azure">Azure</span> The adapter trained on AWS should now load on the Azure NIM instance and produce identical domain-specific responses.</p>
+
+<h3>Step 1: Wait for NIM to Detect the Adapter</h3>
+<pre><code># NIM scans /adapters/ every NIM_PEFT_REFRESH_INTERVAL seconds (30s in our config)
+# Check NIM logs for adapter detection:
+kubectl --context azure logs deployment/nim-inference -n cognitive-teleportation | grep -i "adapter\|peft\|lora"
+
+# Expected log line:
+# "Discovered new adapter: nexus-dynamics-v1"</code></pre>
+
+<h3>Step 2: Query Azure NIM with the Adapter</h3>
+<pre><code># Port-forward Azure NIM
+kubectl --context azure port-forward svc/nim-service 8001:8000 -n cognitive-teleportation &
+
+# Query with the adapter (same questions as AWS validation)
+curl -X POST http://localhost:8001/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "nexus-dynamics-v1",
+    "messages": [{"role": "user", "content": "What is the Nexus Dynamics refund policy?"}],
+    "max_tokens": 200
+  }'
+
+# Expected: Same domain-specific answer as AWS
+# This proves the adapter fine-tuned on AWS is being served on Azure
+# through the FlexCache cache volume — zero copies, zero code changes</code></pre>
+
+<h3>Step 3: Measure Cache Performance</h3>
+<pre><code># First query (cold cache — adapter data fetched from FSxN):
+time curl -s -X POST http://localhost:8001/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"nexus-dynamics-v1","messages":[{"role":"user","content":"Hello"}],"max_tokens":10}'
+
+# Second query (warm cache — adapter data local):
+time curl -s -X POST http://localhost:8001/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"nexus-dynamics-v1","messages":[{"role":"user","content":"Hello"}],"max_tokens":10}'
+
+# The first query will be slower (cache miss for adapter loading)
+# The second query should be significantly faster (adapter cached locally)</code></pre>
+
+<h3>Baseline Comparison</h3>
+<pre><code># Query the BASE model (no adapter) with the same question
+curl -X POST http://localhost:8001/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "nemotron-3-nano-30b-a3b",
+    "messages": [{"role": "user", "content": "What is the Nexus Dynamics refund policy?"}],
+    "max_tokens": 200
+  }'
+
+# Expected: Generic response (base model has no knowledge of Nexus Dynamics)
+# This contrast proves the fine-tuning worked and transferred across clouds</code></pre>
+</section>
+
+<!-- ═══════════════ PHASE 10: WRITE-BACK ═══════════════ -->
+<section id="phase10">
+<h2>Phase 10: Bidirectional Write-Back (Azure &rarr; AWS)</h2>
+
+<p><span class="tag azure">Azure</span> <span class="tag aws">AWS</span> This phase proves that the cache volume is not just read-only. With write-back enabled, training outputs from Azure propagate back to the FSxN origin and become available on AWS.</p>
+
+<h3>Run Fine-Tuning on Azure</h3>
+<pre><code># Submit fine-tuning job on AKS (uses ANF cache volume for storage)
+kubectl --context azure apply -f fine-tuning/azure/nemo-finetune-job.yaml
+
+# Monitor
+kubectl --context azure logs -f job/nemo-finetune -n cognitive-teleportation
+
+# The adapter is written to /adapters/nexus-dynamics-v2/ on the ANF cache volume
+# With write-back enabled, this write is:
+#   1. Acknowledged locally at cache-volume latency (~3ms)
+#   2. Asynchronously replicated to the FSxN origin in AWS</code></pre>
+
+<h3>Verify Write-Back to AWS</h3>
+<pre><code># Check if the Azure-trained adapter appears on FSxN
+kubectl --context aws run fsxn-check -n cognitive-teleportation \
+  --image=busybox --restart=Never \
+  --command -- ls -la /adapters/
+  # (with appropriate volume mount)
+
+# Expected: nexus-dynamics-v2/ directory present on FSxN
+# This proves write-back is working — data written in Azure reached AWS
+
+# Query AWS NIM with the Azure-trained adapter
+curl -X POST http://localhost:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "nexus-dynamics-v2",
+    "messages": [{"role": "user", "content": "Tell me about Nexus Dynamics v2 features"}],
+    "max_tokens": 200
+  }'</code></pre>
+
+<div class="callout success">
+  <div class="callout-title">Bidirectional Proven</div>
+  At this point you have demonstrated both directions of the cognitive teleportation: AWS&rarr;Azure (via FlexCache read) and Azure&rarr;AWS (via FlexCache write-back). Model intelligence flows in both directions through the storage layer with zero application changes.
+</div>
+</section>
+
+<!-- ═══════════════ PHASE 11: GIT FOR COGNITION ═══════════════ -->
+<section id="phase11">
+<h2>Phase 11: Git for Cognition (Snapshots &amp; Clones)</h2>
+
+<p>Use the ONTAP snapshot and clone operations to version-control your model weight directory.</p>
+
+<h3>Create a Snapshot (= git commit)</h3>
+<pre><code># Using the model-versioning.sh script
+./scripts/model-versioning.sh snapshot create \
+  --name "nemotron-30b_v1.0_nexus-dynamics_$(date +%Y%m%d)" \
+  --cloud aws
+
+# What this does:
+# - Calls the ONTAP REST API on the FSxN management LIF
+# - Creates an instant, zero-copy snapshot of the model weights volume
+# - The snapshot captures the exact state of all model files and adapters
+# - Takes milliseconds regardless of volume size</code></pre>
+
+<h3>List Snapshots (= git log)</h3>
+<pre><code>./scripts/model-versioning.sh snapshot list --cloud aws
+
+# Example output:
+# NAME                                          CREATED              SIZE
+# nemotron-30b_v1.0_nexus-dynamics_20260420    2026-04-20 14:30:00  0 KB (no delta yet)
+# nemotron-30b_v0.9_base-model_20260419        2026-04-19 10:00:00  12 MB</code></pre>
+
+<h3>Create a Clone (= git branch)</h3>
+<pre><code>./scripts/model-versioning.sh clone create \
+  --name "experiment-branch" \
+  --snapshot "nemotron-30b_v1.0_nexus-dynamics_20260420" \
+  --cloud aws
+
+# What this does:
+# - Creates a writable FlexClone from the snapshot
+# - The clone appears as a separate volume with the same data
+# - Zero additional storage consumed at creation (copy-on-write)
+# - You can now experiment on the clone without affecting the main volume</code></pre>
+
+<h3>Rollback (= git checkout)</h3>
+<pre><code>./scripts/model-versioning.sh snapshot rollback \
+  --name "nemotron-30b_v0.9_base-model_20260419" \
+  --cloud aws
+
+# WARNING: This reverts the entire volume to the snapshot state
+# All changes made after that snapshot are lost
+# Use clones for safe experimentation instead</code></pre>
+
+<h3>Post-Training Auto-Snapshot</h3>
+<pre><code># The post-finetune-snapshot.sh script can be integrated into your training pipeline
+# It automatically creates a snapshot after each fine-tuning job completes:
+./scripts/post-finetune-snapshot.sh \
+  --adapter-name "nexus-dynamics-v1" \
+  --cloud aws
+
+# This:
+# 1. Detects the new adapter files and their sizes
+# 2. Creates a named snapshot with training metadata
+# 3. Logs the version entry to MODEL_VERSIONS.log on the shared volume
+# 4. Optionally triggers a cache refresh signal to the other cloud</code></pre>
+
+<h3>Model Registry</h3>
+<pre><code># Register the adapter in the JSON-based model registry
+./scripts/model-registry.sh register \
+  --name "nexus-dynamics-v1" \
+  --snapshot "nemotron-30b_v1.0_nexus-dynamics_20260420" \
+  --cloud aws \
+  --status active
+
+# List all registered adapters
+./scripts/model-registry.sh list
+
+# Promote an adapter to production
+./scripts/model-registry.sh promote --name "nexus-dynamics-v1"
+
+# The registry is a JSON file stored on the shared volume,
+# accessible from both clouds through the FlexCache layer</code></pre>
+</section>
+
+<!-- ═══════════════ PHASE 12: VALIDATION ═══════════════ -->
+<section id="phase12">
+<h2>Phase 12: End-to-End Validation</h2>
+
+<p>The repository includes a comprehensive demo script that runs the entire flow automatically.</p>
+
+<h3>Run the Full Demo</h3>
+<pre><code># Execute the end-to-end demo
+./scripts/demo-e2e.sh
+
+# The script executes these 12 steps in sequence:
+# 1.  Baseline query: Both clouds, base model → generic answers
+# 2.  Fine-tune on AWS: LoRA training on EKS → adapter saved to FSxN
+# 3.  Verify on AWS: Query with adapter → domain-specific answers
+# 4.  Cache sync check: Verify adapter visible on ANF cache volume
+# 5.  Verify on Azure: Query Azure NIM with adapter → same answers
+# 6.  Cold-cache latency: Time first adapter load on Azure
+# 7.  Warm-cache latency: Time subsequent loads
+# 8.  Snapshot: Create ONTAP snapshot of model weights (Git for Cognition)
+# 9.  Fine-tune on Azure: LoRA training on AKS → adapter to ANF (write-back)
+# 10. Verify write-back: Check FSxN for Azure-trained adapter
+# 11. Verify on AWS: Query AWS NIM with Azure-trained adapter
+# 12. Report: Summary of all results with pass/fail status</code></pre>
+
+<h3>Validation Checklist</h3>
+<table>
+  <tr><th>#</th><th>Test</th><th>Expected Result</th><th>Proves</th></tr>
+  <tr><td>1</td><td>Base model query (both clouds)</td><td>Generic response</td><td>Baseline established</td></tr>
+  <tr><td>2</td><td>AWS NIM + adapter query</td><td>Domain-specific response</td><td>Fine-tuning works</td></tr>
+  <tr><td>3</td><td>Adapter files visible on Azure PVC</td><td>Directory listing matches AWS</td><td>FlexCache metadata sync</td></tr>
+  <tr><td>4</td><td>Azure NIM + adapter query</td><td>Same domain-specific response</td><td>Cognitive Teleportation</td></tr>
+  <tr><td>5</td><td>Cold vs. warm cache latency</td><td>Warm &lt;&lt; Cold</td><td>Caching is working</td></tr>
+  <tr><td>6</td><td>ONTAP snapshot created</td><td>Snapshot appears in list</td><td>Git for Cognition</td></tr>
+  <tr><td>7</td><td>Azure fine-tuning output on FSxN</td><td>Adapter files present on origin</td><td>Write-back mode</td></tr>
+  <tr><td>8</td><td>AWS NIM + Azure-trained adapter</td><td>Domain-specific response</td><td>Bidirectional flow</td></tr>
+</table>
+</section>
+
+<!-- ═══════════════ COSTS ═══════════════ -->
+<section id="costs">
+<h2>Cost Estimates</h2>
+
+<h3>Minimum PoC (2-Day Sprint)</h3>
+<table>
+  <tr><th>Component</th><th>Hourly</th><th>Duration</th><th>Total</th></tr>
+  <tr><td>GPU compute (AWS P4d + Azure ND A100)</td><td>~$60/hr combined</td><td>20 hours</td><td>$1,200</td></tr>
+  <tr><td>FSxN storage (1TB SSD)</td><td>&mdash;</td><td>5 days</td><td>$30</td></tr>
+  <tr><td>ANF storage (Ultra tier)</td><td>&mdash;</td><td>5 days</td><td>$40</td></tr>
+  <tr><td>Cross-cloud VPN</td><td>&mdash;</td><td>5 days</td><td>$25</td></tr>
+  <tr><td>NGC / NVIDIA (eval license)</td><td>Free</td><td>&mdash;</td><td>$0</td></tr>
+  <tr><td><strong>Total</strong></td><td></td><td></td><td><strong>~$1,300</strong></td></tr>
+</table>
+
+<h3>Cost Optimization Tips</h3>
+<ul>
+  <li>Scale GPU node pools to zero when not actively running inference or training</li>
+  <li>Use spot/preemptible instances for fine-tuning jobs (not for inference serving)</li>
+  <li>Start with VPN for PoC; only invest in Direct Connect + ExpressRoute if moving to production pilot</li>
+  <li>Use FP8 precision to fit on smaller GPUs (A100 40GB) instead of requiring H100 80GB</li>
+</ul>
+</section>
+
+<!-- ═══════════════ TROUBLESHOOTING ═══════════════ -->
+<section id="troubleshooting">
+<h2>Troubleshooting</h2>
+
+<h3>NIM Pod Stuck in CrashLoopBackOff</h3>
+<p><strong>Symptom</strong>: NIM pod repeatedly crashes during startup.<br>
+<strong>Common causes</strong>: (1) NGC_API_KEY not set or invalid &mdash; check the ngc-secret. (2) Insufficient GPU memory &mdash; verify node has A100 80GB or H100 for BF16 inference. (3) Model weights not found at mount path &mdash; verify PVC is bound and model files exist.<br>
+<strong>Debug</strong>: <code>kubectl describe pod &lt;nim-pod&gt;</code> and <code>kubectl logs &lt;nim-pod&gt; --previous</code></p>
+
+<h3>PVC Stuck in Pending</h3>
+<p><strong>Symptom</strong>: PVC stays in Pending state, never binds.<br>
+<strong>Common causes</strong>: (1) Trident backend not configured or credentials wrong. (2) Storage class name mismatch. (3) ANF capacity pool full.<br>
+<strong>Debug</strong>: <code>kubectl describe pvc &lt;pvc-name&gt;</code> and <code>kubectl logs -n trident deploy/trident-controller</code></p>
+
+<h3>Adapter Not Visible on Azure</h3>
+<p><strong>Symptom</strong>: Adapter directory exists on FSxN but doesn't appear in Azure PVC listing.<br>
+<strong>Common causes</strong>: (1) FlexCache peering not established &mdash; check cross-cloud network. (2) ANF cache volume not configured as cache. (3) Metadata cache TTL hasn't expired yet.<br>
+<strong>Debug</strong>: Verify network connectivity on ports 11104/11105. Check ANF volume properties in Azure Portal.</p>
+
+<h3>Write-Back Not Replicating</h3>
+<p><strong>Symptom</strong>: Files written on Azure don't appear on FSxN.<br>
+<strong>Common causes</strong>: (1) Write-back not enabled on the cache volume (default is write-around). (2) Origin ONTAP version too old (need 9.15.1P5+). (3) Network latency too high (&gt;100ms).<br>
+<strong>Debug</strong>: Check ANF cache volume configuration for write-back status. Verify ONTAP version on FSxN.</p>
+
+<h3>Snapshot Creation Fails</h3>
+<p><strong>Symptom</strong>: <code>model-versioning.sh snapshot create</code> returns an error.<br>
+<strong>Common causes</strong>: (1) FSxN management LIF IP wrong. (2) SVM credentials incorrect. (3) Maximum snapshot count reached (default: 255).<br>
+<strong>Debug</strong>: Test ONTAP REST API directly: <code>curl -k -u admin:&lt;password&gt; https://&lt;mgmt-lif&gt;/api/storage/volumes</code></p>
+</section>
+
+<!-- ═══════════════ SECURITY ═══════════════ -->
+<section id="security">
+<h2>Security Considerations</h2>
+
+<h3>Identity &amp; Access</h3>
+<table>
+  <tr><th>Cloud</th><th>Mechanism</th><th>Details</th></tr>
+  <tr><td>AWS</td><td>IRSA (IAM Roles for Service Accounts)</td><td>EKS pods assume IAM roles — no static credentials</td></tr>
+  <tr><td>Azure</td><td>Workload Identity Federation</td><td>AKS pods use Managed Identity — no client secrets in pods</td></tr>
+  <tr><td>Cross-cloud</td><td>ONTAP cluster peering auth</td><td>Intercluster traffic encrypted; no static credentials traverse the link</td></tr>
+</table>
+
+<h3>Network Security</h3>
+<ul>
+  <li>NIM API (port 8000) is <code>ClusterIP</code> only &mdash; not exposed outside the cluster</li>
+  <li>NFS traffic restricted to specific subnets via ONTAP export policies</li>
+  <li>Cross-cloud traffic encrypted via IPsec (VPN) or MACsec (ExpressRoute)</li>
+  <li>Kubernetes NetworkPolicies restrict pod-to-pod communication</li>
+</ul>
+
+<h3>Data Governance</h3>
+<ul>
+  <li>FSxN is the single source of truth (origin) &mdash; cache volumes contain only cached data</li>
+  <li>Cache volume deletion removes the cached data surface from Azure entirely</li>
+  <li>ONTAP audit logging tracks every file access on the origin</li>
+  <li>Snapshots provide immutable point-in-time records for compliance</li>
+</ul>
+
+<h3>Compliance Alignment</h3>
+<ul>
+  <li><strong>Data Sovereignty</strong>: Origin volume stays in its regulated location; cache provides temporary access</li>
+  <li><strong>EU AI Act (Article 12)</strong>: Snapshot history provides record-keeping audit trail</li>
+  <li><strong>Model Provenance</strong>: Snapshots timestamp every version of the model weights</li>
+</ul>
+</section>
+
+<!-- ═══════════════ LIMITATIONS ═══════════════ -->
+<section id="limitations">
+<h2>Limitations &amp; Caveats</h2>
+
+<div class="callout warn">
+  <div class="callout-title">Preview Feature</div>
+  ANF Cache Volumes with external origins are in preview. SLA and behavior may change before GA.
+</div>
+
+<h3>Technical Boundaries</h3>
+<ul>
+  <li><strong>Write-back file size limit</strong>: 100GB per file. Models exceeding this must use sharded SafeTensors (e.g., 230GB model &rarr; 23 shards of 10GB each).</li>
+  <li><strong>Cold-start latency</strong>: A 60GB model from empty cache takes ~1&ndash;2 minutes over dedicated peering. Mitigate with pre-warming.</li>
+  <li><strong>ANF-to-ANF caching not supported</strong>: The origin must be FSxN, CVO, or on-premises ONTAP.</li>
+  <li><strong>UNIX security style required</strong>: MIXED security style on the origin can cause file access issues on the cache volume.</li>
+  <li><strong>Write-back requires ONTAP 9.15.1P5+</strong> on the origin (9.17.1P1+ recommended).</li>
+</ul>
+
+<h3>Scope Exclusions</h3>
+<p>This PoC does not include: RAG pipeline or vector database integration, inference autoscaling, production CI/CD for model deployment, multi-tenant model serving, comprehensive observability stack, or NVIDIA NeMo Guardrails.</p>
+</section>
+
+<!-- ═══════════════ FUTURE ═══════════════ -->
+<section id="future">
+<h2>Future Extensions</h2>
+
+<ul>
+  <li><strong>Multi-Model Portfolio</strong>: Extend from one model to 10&ndash;50 specialized models sharing the same cache infrastructure</li>
+  <li><strong>LoRA Adapter Marketplace</strong>: Internal catalog of domain-specific adapters, all served through the cache layer</li>
+  <li><strong>GitOps Automation</strong>: Fine-tuning completes &rarr; snapshot auto-created &rarr; adapter registered &rarr; NIM hot-reloads</li>
+  <li><strong>Three-Cloud Extension</strong>: Add GCP with Google Cloud NetApp Volumes as a third cache endpoint</li>
+  <li><strong>Sovereignty Demo</strong>: Cache volume deletion removing all model data from a cloud region, with audit proof</li>
+</ul>
+</section>
+
+<!-- ═══════════════ REFERENCES ═══════════════ -->
+<section id="references">
+<h2>References</h2>
+
+<ol>
+  <li><a href="https://learn.microsoft.com/en-us/azure/azure-netapp-files/configure-cache-volumes">Microsoft Azure &mdash; Configure Azure NetApp Files Cache Volumes</a></li>
+  <li><a href="https://docs.nvidia.com/nim/large-language-models/latest/deployment-guide.html">NVIDIA &mdash; NIM for LLMs Deployment Guide</a></li>
+  <li><a href="https://docs.nvidia.com/nim/large-language-models/latest/peft.html">NVIDIA &mdash; NIM PEFT and LoRA Configuration</a></li>
+  <li><a href="https://research.nvidia.com/labs/nemotron/Nemotron-3/">NVIDIA &mdash; Nemotron-3 Model Family</a></li>
+  <li><a href="https://docs.netapp.com/us-en/trident/">NetApp &mdash; Astra Trident Documentation</a></li>
+  <li><a href="https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/">AWS &mdash; FSx for NetApp ONTAP User Guide</a></li>
+  <li><a href="https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/amazon-eks.html">NVIDIA &mdash; GPU Operator on EKS</a></li>
+  <li><a href="https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/microsoft-aks.html">NVIDIA &mdash; GPU Operator on AKS</a></li>
+  <li><a href="https://learn.microsoft.com/en-us/azure/aks/use-nvidia-gpu">Microsoft Azure &mdash; Use GPUs on AKS</a></li>
+  <li><a href="https://github.com/NVIDIA/k8s-nim-operator">NVIDIA &mdash; NIM Operator for Kubernetes</a></li>
+  <li><a href="https://github.com/NVIDIA/nim-deploy">NVIDIA &mdash; NIM Deployment Reference</a></li>
+  <li><a href="https://netapp.github.io/trident-helm-chart">NetApp &mdash; Trident Helm Chart</a></li>
+  <li><a href="https://arxiv.org/abs/2106.09685">Hu et al., 2021 &mdash; LoRA: Low-Rank Adaptation of Large Language Models</a></li>
+</ol>
+
+<hr style="margin: 48px 0 24px; border-color: var(--border);">
+<p style="color: var(--text-muted); font-size: 13px; text-align: center;">
+  Cognitive Teleportation PoC &mdash; Built by D, Enterprise/Cloud/AI Architect at NetApp &mdash; April 2026<br>
+  <a href="https://github.com/YOUR_USERNAME/cognitive-teleportation-poc">GitHub Repository</a>
+</p>
+</section>
+
+</main>
+
+<script>
+// Sidebar active-link tracking
+const sections = document.querySelectorAll('section, .hero');
+const navLinks = document.querySelectorAll('.nav-link');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      navLinks.forEach(l => l.classList.remove('active'));
+      const id = entry.target.id;
+      const activeLink = document.querySelector(`.nav-link[href="#${id}"]`);
+      if (activeLink) activeLink.classList.add('active');
+    }
+  });
+}, { rootMargin: '-80px 0px -70% 0px' });
+sections.forEach(s => { if (s.id) observer.observe(s); });
+
+// Close sidebar on mobile nav click
+navLinks.forEach(link => {
+  link.addEventListener('click', () => {
+    if (window.innerWidth <= 900) {
+      document.querySelector('.sidebar').classList.remove('open');
+    }
+  });
+});
+</script>
+</body>
+</html>
