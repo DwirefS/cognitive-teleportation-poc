@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gradio-service
+  namespace: cognitive-teleportation
+  labels:
+    app: cognitive-teleportation
+    component: chat-ui
+    cloud: aws
+  annotations:
+    description: "Load balancer service for Gradio chat UI"
+    # AWS-specific annotations for LoadBalancer
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+spec:
+  # LoadBalancer type exposes service via AWS NLB
+  type: LoadBalancer
+
+  # Port configuration
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+
+  # Selector to match Gradio deployment
+  selector:
+    app: cognitive-teleportation
+    component: chat-ui
+
+  # Session affinity for persistent connections
+  sessionAffinity: ClientIP
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 3600
+
+  # LoadBalancer-specific settings
+  externalTrafficPolicy: Local  # Preserve source IP
+  healthCheckNodePort: 0  # Auto-assign
+
+  # IP families
+  ipFamilies:
+    - IPv4
+  ipFamilyPolicy: SingleStack

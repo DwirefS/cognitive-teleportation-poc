@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-weights-pvc
+  namespace: cognitive-teleportation
+  labels:
+    app: cognitive-teleportation
+    component: storage
+    data-type: model-weights
+    cloud: aws
+  annotations:
+    description: "PVC for pre-downloaded model weights shared across pods"
+spec:
+  # Storage class for dynamic provisioning via Trident+FSxN
+  storageClassName: fsxn-rwx
+
+  # ReadWriteMany allows multiple pods to mount simultaneously
+  accessModes:
+    - ReadWriteMany
+
+  # Resource request - size of storage
+  resources:
+    requests:
+      storage: 500Gi
+
+  # Volume mode - filesystem (default) or block
+  volumeMode: Filesystem
+
+  # Optional: Selector to bind to specific PV (leave empty for dynamic)
+  # selector:
+  #   matchLabels:
+  #     type: model-weights

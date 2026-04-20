@@ -1,0 +1,160 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gradio-chat
+  namespace: cognitive-teleportation
+  labels:
+    app: cognitive-teleportation
+    component: chat-ui
+    cloud: aws
+spec:
+  # Single replica for stateless chat UI
+  replicas: 1
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  selector:
+    matchLabels:
+      app: cognitive-teleportation
+      component: chat-ui
+
+  template:
+    metadata:
+      labels:
+        app: cognitive-teleportation
+        component: chat-ui
+        cloud: aws
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "7860"
+
+    spec:
+      # Containers
+      containers:
+        - name: gradio-chat
+          # Custom Gradio chat UI image
+          image: cognitive-teleportation-chat:latest
+          imagePullPolicy: IfNotPresent
+          # Production: Pin to specific digest for reproducibility
+          # image: cognitive-teleportation-chat@sha256:REPLACE_ME_WITH_DIGEST
+
+          # Port for Gradio web UI
+          ports:
+            - name: http
+              containerPort: 7860
+              protocol: TCP
+
+          # Environment variables
+          env:
+            # NIM API endpoint URL
+            - name: NIM_API_URL
+              value: "http://nim-service:8000/v1"
+
+            # Application title
+            - name: APP_TITLE
+              value: "Cognitive Teleportation PoC"
+
+            # Enable sharing (set to false for production)
+            - name: SHARE
+              value: "false"
+
+            # Logging
+            - name: LOG_LEVEL
+              value: "INFO"
+
+            # Gradio server configuration
+            - name: GRADIO_SERVER_NAME
+              value: "0.0.0.0"
+
+            - name: GRADIO_SERVER_PORT
+              value: "7860"
+
+            # SSL/TLS disabled (use ingress for TLS termination)
+            - name: GRADIO_ROOT_PATH
+              value: ""
+
+          # Volume mounts (none required for stateless chat UI)
+
+          # Resource requests and limits
+          resources:
+            # No GPU needed for chat UI
+            limits:
+              memory: 512Mi
+              cpu: "1"
+            requests:
+              memory: 256Mi
+              cpu: "500m"
+
+          # Readiness probe
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            successThreshold: 1
+            failureThreshold: 3
+
+          # Liveness probe
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 5
+            successThreshold: 1
+            failureThreshold: 3
+
+          # Security context
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+
+      # Pod-level security context
+      securityContext:
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+
+      # Pod scheduling
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - cognitive-teleportation
+                    - key: component
+                      operator: In
+                      values:
+                        - chat-ui
+                topologyKey: kubernetes.io/hostname
+
+      # Restart policy
+      restartPolicy: Always
+
+      # Termination grace period
+      terminationGracePeriodSeconds: 30
+
+      # DNS policy
+      dnsPolicy: ClusterFirst
+
+      # Service account
+      serviceAccountName: default

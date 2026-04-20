@@ -1,0 +1,48 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: anf-ultra-rwx
+  labels:
+    app: cognitive-teleportation
+    component: storage
+    cloud: azure
+    storage-type: nfs
+provisioner: csi.trident.netapp.io
+
+# Storage class parameters for Azure NetApp Files Ultra tier
+parameters:
+  # Trident backend to use
+  backendType: azure-netapp-files
+
+  # Service level: Standard, Premium, or Ultra
+  serviceLevel: Ultra
+
+  # NAS type: nfs or smb
+  nasType: nfs
+
+  # Snapshot reserve percentage
+  snapshotReserve: "5"
+
+  # Unix permissions for NFS export
+  unixPermissions: "0755"
+
+  # Export policy
+  exportPolicy: default
+
+  # Encryption at rest (Azure handles this)
+  encryption: "false"
+
+  # QoS policy - adaptive or fixed IOPS
+  qosPolicy: "adaptive"
+
+# Allow PVC expansion
+allowVolumeExpansion: true
+
+# Reclaim policy - delete removes volumes, retain keeps them
+reclaimPolicy: Delete
+
+# Volume binding mode
+volumeBindingMode: WaitForFirstConsumer
+
+# Allow snapshots
+allowedTopologies: []

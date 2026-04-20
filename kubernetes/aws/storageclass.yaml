@@ -1,0 +1,51 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: fsxn-rwx
+  labels:
+    app: cognitive-teleportation
+    component: storage
+    cloud: aws
+    storage-type: nfs
+provisioner: csi.trident.netapp.io
+
+# Storage class parameters for FSxN NAS volumes
+parameters:
+  # Trident backend to use
+  backendType: ontap-nas
+
+  # Volume media type (ssd or hdd)
+  mediaType: ssd
+
+  # ONTAP provisioning type (thin or thick)
+  provisioningType: thin
+
+  # Snapshot reserve percentage (default 5%)
+  snapshotReserve: "5"
+
+  # Unixpermissions for NFS export
+  unixPermissions: "0755"
+
+  # Export policy name in ONTAP
+  exportPolicy: default
+
+  # Encryption settings
+  encryption: "false"
+
+  # QoS policy (adaptive or fixed IOPS)
+  qosPolicy: "adaptive"
+
+# Allow PVC expansion
+allowVolumeExpansion: true
+
+# Reclaim policy - delete removes volumes, retain keeps them
+reclaimPolicy: Delete
+
+# Volume binding mode
+volumeBindingMode: WaitForFirstConsumer
+
+# Allow snapshots
+allowedTopologies: []
+
+# Additional provisioning time for FSxN
+provisioning: {}

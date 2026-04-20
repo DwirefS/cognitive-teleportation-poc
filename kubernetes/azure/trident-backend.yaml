@@ -1,0 +1,100 @@
+apiVersion: trident.netapp.io/v1
+kind: TridentBackendConfig
+metadata:
+  name: anf-backend
+  namespace: trident
+  labels:
+    app: cognitive-teleportation
+    component: storage
+    cloud: azure
+spec:
+  # Azure NetApp Files driver for NAS workloads
+  storageDriverName: azure-netapp-files
+
+  # API version for Azure
+  version: 1
+
+  # Azure subscription ID
+  # REPLACE_ME: Get from Azure Portal or: az account show --query id
+  subscriptionID: "REPLACE_ME_AZURE_SUBSCRIPTION_ID"
+
+  # Azure tenant ID (directory ID)
+  # REPLACE_ME: Get from Azure Portal or: az account show --query tenantId
+  tenantID: "REPLACE_ME_AZURE_TENANT_ID"
+
+  # Azure service principal client ID
+  # REPLACE_ME: Create with: az ad sp create-for-rbac --role "Contributor" --scopes /subscriptions/YOUR_SUB_ID
+  clientID: "REPLACE_ME_AZURE_CLIENT_ID"
+
+  # Azure service principal client secret
+  # REPLACE_ME: Generated when creating service principal
+  clientSecret: "REPLACE_ME_AZURE_CLIENT_SECRET"
+
+  # Azure region for ANF
+  location: eastus2
+
+  # Virtual network name
+  # REPLACE_ME: Name of VNet where ANF is deployed
+  virtualNetwork: "REPLACE_ME_VNET_NAME"
+
+  # Subnet name for ANF delegation
+  # REPLACE_ME: Subnet must be delegated to "Microsoft.Netapp/volumes"
+  subnet: "REPLACE_ME_SUBNET_NAME"
+
+  # NetApp account name in Azure
+  # REPLACE_ME: Name of your Azure NetApp Files account
+  accountName: "REPLACE_ME_ANF_ACCOUNT"
+
+  # Capacity pool name
+  # REPLACE_ME: Name of capacity pool within ANF account
+  capacityPool: "REPLACE_ME_CAPACITY_POOL"
+
+  # Service level: Standard, Premium, or Ultra
+  serviceLevel: Ultra
+
+  # NAS type: nfs or smb
+  nasType: nfs
+
+  # NFS version: 3 or 4.1
+  nfsVersion: "3"
+
+  # Export policy name
+  exportPolicy: default
+
+  # Debug logging
+  debugTraceFlags:
+    api: false
+    method: false
+
+  # Storage prefix for volumes
+  storagePrefix: "trident_"
+
+  # Limit aggregate usage to prevent pool overflow
+  limitAggregateUsage: "80%"
+
+  # Backend state
+  state: online
+
+---
+# Secret containing Azure service principal credentials
+# Create with: kubectl create secret generic anf-backend-secret \
+#   --from-literal=clientID=YOUR_CLIENT_ID \
+#   --from-literal=clientSecret=YOUR_CLIENT_SECRET \
+#   -n trident
+apiVersion: v1
+kind: Secret
+metadata:
+  name: anf-backend-secret
+  namespace: trident
+  labels:
+    app: cognitive-teleportation
+    component: storage
+    cloud: azure
+type: Opaque
+stringData:
+  # REPLACE_ME: Update with actual Azure service principal credentials
+  # Create service principal: az ad sp create-for-rbac --role "Contributor" --scopes /subscriptions/{subscription-id}
+  clientID: "REPLACE_ME_AZURE_CLIENT_ID"
+  clientSecret: "REPLACE_ME_AZURE_CLIENT_SECRET"
+  subscriptionID: "REPLACE_ME_AZURE_SUBSCRIPTION_ID"
+  tenantID: "REPLACE_ME_AZURE_TENANT_ID"

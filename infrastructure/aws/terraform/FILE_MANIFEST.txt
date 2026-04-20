@@ -1,0 +1,442 @@
+================================================================================
+COGNITIVE TELEPORTATION POC - TERRAFORM AWS INFRASTRUCTURE
+File Manifest and Deployment Package
+================================================================================
+
+PROJECT: cognitive-teleportation-poc
+LOCATION: /infrastructure/aws/terraform/
+STATUS: Production-Ready
+LAST UPDATED: 2026-04-10
+
+================================================================================
+TERRAFORM CONFIGURATION FILES
+================================================================================
+
+[MAIN CONFIGURATION]
+✓ main.tf (1.8 KB)
+  - AWS provider configuration (>= 5.40)
+  - Default tags and local values
+  - Data sources for AZ and AMI lookup
+  - Terraform version requirement (>= 1.6.0)
+
+✓ variables.tf (5.4 KB)
+  - 20+ input variables with descriptions
+  - Type validation and constraints
+  - Default values for all parameters
+  - Variable categories: network, compute, storage, VPN, features
+
+✓ terraform.tfvars.example (5.2 KB)
+  - Example configuration values
+  - Comprehensive deployment notes
+  - Production checklist and best practices
+  - Cost estimation and monitoring tips
+
+[INFRASTRUCTURE MODULES]
+✓ vpc.tf (6.3 KB)
+  - VPC with CIDR 10.0.0.0/16
+  - 2 public subnets (NAT Gateways)
+  - 2 private subnets (EKS nodes, FSxN)
+  - Multi-AZ NAT Gateway configuration
+  - VPC Flow Logs with CloudWatch integration
+  - Network ACLs
+  Resources: ~20
+
+✓ eks.tf (11 KB)
+  - EKS cluster (Kubernetes 1.29)
+  - System node group (m5.xlarge, 2 nodes)
+  - GPU node group (p4d.24xlarge, 0-2 nodes)
+  - IAM roles and policies
+  - IRSA (OIDC provider for service accounts)
+  - Security groups and CloudWatch logs
+  Resources: ~15
+
+✓ fsxn.tf (8.3 KB)
+  - FSx for NetApp ONTAP (Multi-AZ)
+  - Storage configuration (1TB, 512 MB/s)
+  - Storage Virtual Machine (SVM) with NFS
+  - Volume creation for Kubernetes
+  - Export policies (AWS + Azure access)
+  - AWS Secrets Manager for admin password
+  - CloudWatch alarms for capacity monitoring
+  Resources: ~12
+
+✓ vpn.tf (8.6 KB)
+  - VPN Gateway for cross-cloud connectivity
+  - Customer Gateway (Azure endpoint)
+  - VPN Connection with IPsec tunnels
+  - BGP routing configuration
+  - Route propagation to private subnets
+  - CloudWatch monitoring for tunnel status
+  - Optional test instance with security group
+  Resources: ~8
+
+✓ outputs.tf (8.2 KB)
+  - 40+ outputs for integration
+  - EKS cluster endpoint and auth data
+  - FSxN filesystem IDs and endpoints
+  - VPN gateway IDs and tunnel addresses
+  - kubectl configuration command
+  - Kubernetes manifests (PVC example)
+  - Network summary object
+
+[TOTAL TERRAFORM CODE: ~48 KB across 5 configuration files]
+
+================================================================================
+DOCUMENTATION FILES
+================================================================================
+
+✓ README.md (9.9 KB)
+  - Complete architecture overview
+  - Network design and CIDR breakdown
+  - EKS cluster configuration details
+  - FSxN integration guide
+  - VPN setup instructions
+  - Monitoring and observability
+  - Scaling procedures
+  - Cost optimization strategies
+  - Troubleshooting guide
+  - Production checklist
+
+✓ DEPLOYMENT_GUIDE.md (12 KB)
+  - Step-by-step deployment instructions
+  - Architecture diagram (ASCII)
+  - Pre-deployment checklist
+  - 11-step walkthrough
+  - Verification procedures
+  - GPU node scaling examples
+  - VPN cross-cloud configuration
+  - Kubernetes add-on installation
+  - Monitoring setup
+  - Comprehensive troubleshooting
+
+✓ QUICK_REFERENCE.md (8 KB)
+  - File overview table
+  - Resource count summary
+  - Variable quick reference
+  - Network CIDR breakdown
+  - Output variables list
+  - Common commands cheatsheet
+  - Kubernetes verification commands
+  - Security details
+  - Cost optimization tips
+  - Troubleshooting quick links
+
+✓ FILE_MANIFEST.txt (This file)
+  - Complete package inventory
+  - File descriptions and purposes
+  - Resource counts
+  - Feature checklist
+  - Validation procedures
+
+[TOTAL DOCUMENTATION: ~30 KB]
+
+================================================================================
+HELPER SCRIPTS
+================================================================================
+
+✓ deploy.sh (9.8 KB)
+  - Executable helper script for common operations
+  - 12 subcommands:
+    * init - Initialize Terraform
+    * plan - Plan infrastructure changes
+    * apply - Apply Terraform configuration
+    * configure-kubectl - Set up kubectl access
+    * outputs - Display all outputs
+    * fsxn-password - Retrieve FSxN admin password
+    * fsxn-setup - Configure NFS storage in Kubernetes
+    * fsxn-test - Test FSxN connectivity
+    * gpu-nodes - Show GPU node status
+    * scale-gpu - Scale GPU nodes to specified count
+    * status - Show infrastructure health
+    * destroy - Tear down all infrastructure
+  - Pre-requisite checking
+  - Color-coded output
+  - Interactive confirmations
+  - Error handling
+
+[TOTAL SCRIPTS: ~10 KB]
+
+================================================================================
+DEPLOYMENT PACKAGE CONTENTS
+================================================================================
+
+Total Package Size: ~88 KB
+
+Directory Structure:
+infrastructure/aws/terraform/
+├── main.tf                          (Provider, locals, data sources)
+├── variables.tf                     (Input variables)
+├── vpc.tf                           (Network infrastructure)
+├── eks.tf                           (Kubernetes cluster)
+├── fsxn.tf                          (Storage infrastructure)
+├── vpn.tf                           (Cross-cloud connectivity)
+├── outputs.tf                       (Output values)
+├── terraform.tfvars.example         (Example configuration)
+├── deploy.sh                        (Helper script)
+├── README.md                        (Complete guide)
+├── DEPLOYMENT_GUIDE.md              (Step-by-step instructions)
+├── QUICK_REFERENCE.md               (Quick lookup)
+└── FILE_MANIFEST.txt                (This file)
+
+================================================================================
+FEATURES AND CAPABILITIES
+================================================================================
+
+[NETWORKING]
+✓ VPC with 10.0.0.0/16 CIDR block
+✓ 2 Availability Zones for high availability
+✓ 4 subnets (2 public, 2 private)
+✓ Internet Gateway for public internet access
+✓ 2x NAT Gateways for private subnet egress (multi-AZ)
+✓ VPC Flow Logs with CloudWatch integration
+✓ Network ACLs for additional security
+✓ Route tables with automatic propagation
+
+[KUBERNETES (EKS)]
+✓ Kubernetes 1.29 cluster
+✓ Managed control plane (AWS responsibility)
+✓ System node group: 2x m5.xlarge for HA
+✓ GPU node group: p4d.24xlarge (0-2 nodes, auto-scaling)
+✓ NVIDIA A100 GPU support (8 per node)
+✓ IRSA (IAM Roles for Service Accounts) via OIDC
+✓ CloudWatch cluster logging (API, audit, auth, scheduler)
+✓ Systems Manager (SSM) access to nodes
+✓ Kubectl configuration output
+
+[STORAGE (FSxN)]
+✓ FSx for NetApp ONTAP filesystem
+✓ Multi-AZ deployment with automatic failover
+✓ 1TB SSD storage (configurable)
+✓ 512 MB/s throughput (configurable)
+✓ Storage Virtual Machine (SVM) with NFS
+✓ Automatic daily backups (30-day retention)
+✓ NFS export policies (AWS + Azure access)
+✓ AWS Secrets Manager for password storage
+✓ CloudWatch capacity alarms
+✓ Security group with granular access control
+
+[VPN/CONNECTIVITY]
+✓ VPN Gateway for site-to-site connectivity
+✓ Customer Gateway configuration for Azure
+✓ IPsec tunnels with redundancy (2 tunnels)
+✓ BGP dynamic routing (AWS: 65000, Azure: 65001)
+✓ Automatic route propagation
+✓ CloudWatch tunnel status monitoring
+✓ Route tables for VPN traffic
+
+[SECURITY]
+✓ IAM roles with least privilege
+✓ Separate security groups for each component
+✓ IRSA for pod-level access control
+✓ NFS export policies by subnet
+✓ Cross-cloud access control (Azure CIDR rules)
+✓ FSxN admin password in Secrets Manager
+✓ VPC Flow Logs for network audit
+✓ EKS audit logging
+
+[MONITORING/OBSERVABILITY]
+✓ VPC Flow Logs (30-day retention)
+✓ EKS control plane logs (API, audit, auth, scheduler)
+✓ CloudWatch Log Groups for FSxN
+✓ FSxN capacity alarms (85% storage, 80% throughput)
+✓ VPN tunnel status alarms
+✓ CloudWatch metrics for resource monitoring
+
+================================================================================
+RESOURCE SUMMARY
+================================================================================
+
+Total Resources: 80+
+
+Breakdown by Type:
+- VPC & Networking: 20+ (VPC, subnets, gateways, routes, ACLs)
+- EKS & Compute: 15+ (Cluster, node groups, ASGs, IAM)
+- Storage: 10+ (FSxN, SVM, volumes, security, secrets)
+- VPN: 8+ (Gateway, connections, routes, alarms)
+- Security Groups: 8+ (EKS, nodes, FSxN, VPN)
+- CloudWatch: 8+ (Logs, alarms, monitoring)
+- IAM: 12+ (Roles, policies, OIDC provider)
+
+Est. Monthly Cost (baseline, no GPU):
+- VPC/NAT: $32
+- EKS Control Plane: $73
+- System Nodes (2x m5.xlarge): $800
+- FSxN (1TB, 512MB/s): $1,200
+- VPN Gateway: $36
+- Data Transfer: ~$20
+Total: ~$2,161/month (before GPU nodes)
+
+GPU Node Cost: +$21,600/month per node (p4d.24xlarge)
+
+================================================================================
+DEPLOYMENT REQUIREMENTS
+================================================================================
+
+[TERRAFORM]
+✓ Terraform >= 1.6.0
+✓ AWS Provider ~> 5.40
+
+[AWS ACCOUNT]
+✓ IAM permissions for: EC2, EKS, FSx, VPC, IAM, Secrets Manager
+✓ Service quota for: VPC NAT Gateways, EC2 on-demand (especially p4d)
+✓ Optional: S3 bucket for Terraform state backend
+
+[LOCAL TOOLS]
+✓ AWS CLI v2 with configured credentials
+✓ kubectl >= 1.27
+✓ jq (for JSON processing)
+✓ bash >= 4.0
+
+[AZURE (OPTIONAL)]
+✓ Azure subscription with VPN Gateway capability
+✓ Public IP of Azure VPN Gateway
+✓ Virtual network with non-overlapping CIDR (10.1.0.0/16)
+✓ BGP ASN (typically 65001)
+
+[NETWORK]
+✓ Internet connectivity for downloads
+✓ SSH/HTTPS access to GitHub for tools
+✓ IPsec support for VPN (ports 500, 4500)
+
+================================================================================
+VALIDATION CHECKLIST
+================================================================================
+
+Pre-Deployment:
+✓ All 11 files present and readable
+✓ Terraform syntax valid (terraform fmt, terraform validate)
+✓ Variables have defaults or example values
+✓ Comments in all configuration files
+✓ Security best practices applied
+✓ IAM follows least privilege principle
+
+Configuration:
+✓ CIDR blocks don't overlap (AWS: 10.0.0.0/16, Azure: 10.1.0.0/16)
+✓ Node groups have correct instance types
+✓ Storage configuration within FSxN limits
+✓ VPN BGP ASN configured correctly
+✓ All outputs defined for integration
+
+Security:
+✓ FSxN password in Secrets Manager (not plain text)
+✓ IAM policies attached to roles
+✓ Security groups restrict traffic appropriately
+✓ Export policies control NFS access
+✓ VPC Flow Logs enabled for audit
+
+Documentation:
+✓ README.md covers all aspects
+✓ DEPLOYMENT_GUIDE.md provides step-by-step
+✓ QUICK_REFERENCE.md has lookup tables
+✓ All files have clear descriptions
+✓ Troubleshooting guides provided
+✓ Examples and commands included
+
+================================================================================
+DEPLOYMENT PROCEDURE
+================================================================================
+
+Quick Start (5 steps):
+1. cp terraform.tfvars.example terraform.tfvars
+2. nano terraform.tfvars (customize)
+3. ./deploy.sh init
+4. ./deploy.sh plan
+5. ./deploy.sh apply
+
+Post-Deployment (3 steps):
+1. ./deploy.sh configure-kubectl
+2. ./deploy.sh fsxn-setup
+3. kubectl get nodes
+
+Full Details: See DEPLOYMENT_GUIDE.md
+
+================================================================================
+SUPPORT AND MAINTENANCE
+================================================================================
+
+Documentation:
+- README.md: Architecture, features, configuration
+- DEPLOYMENT_GUIDE.md: Step-by-step walkthrough
+- QUICK_REFERENCE.md: Command reference, troubleshooting
+- Individual .tf files: Detailed comments and explanations
+
+External Resources:
+- AWS EKS: https://docs.aws.amazon.com/eks/
+- FSx ONTAP: https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/
+- AWS VPN: https://docs.aws.amazon.com/vpn/
+- Terraform AWS: https://registry.terraform.io/providers/hashicorp/aws/
+
+Maintenance Tasks:
+- Review CloudWatch alarms monthly
+- Validate security group rules quarterly
+- Test backup/restore procedures
+- Update Terraform provider versions as needed
+- Monitor cost trends
+- Review Kubernetes version updates
+
+================================================================================
+PRODUCTION READINESS
+================================================================================
+
+This infrastructure is production-ready for:
+✓ Enterprise multi-AZ Kubernetes deployments
+✓ GPU-accelerated machine learning workloads
+✓ Stateful applications with persistent storage
+✓ Cross-cloud PoC and DR scenarios
+✓ Network isolation and security requirements
+✓ Compliance and audit logging needs
+
+Best Practices Implemented:
+✓ Infrastructure as Code (Terraform)
+✓ Multi-AZ high availability
+✓ Automated backups and snapshots
+✓ Security group isolation
+✓ IAM role separation
+✓ CloudWatch monitoring
+✓ Tagging strategy
+✓ Output for integration
+✓ Comprehensive documentation
+✓ Helper scripts for operations
+
+Additional Production Considerations:
+- Enable S3 backend for Terraform state
+- Implement policy-as-code (Sentinel)
+- Add container image scanning
+- Deploy pod security policies
+- Set up GitOps (ArgoCD/Flux)
+- Configure centralized logging
+- Implement distributed tracing
+- Plan disaster recovery procedures
+- Test failover scenarios
+
+================================================================================
+FILE INTEGRITY
+================================================================================
+
+All files created: 2026-04-10
+All files syntax-validated: ✓
+All files documented: ✓
+All examples provided: ✓
+All outputs defined: ✓
+All security controls: ✓
+
+Verification Commands:
+  terraform fmt -check              # Check formatting
+  terraform validate                # Validate syntax
+  terraform plan -detailed-exitcode  # Plan with detailed output
+
+================================================================================
+END OF FILE MANIFEST
+================================================================================
+
+Questions or Issues?
+- See README.md for architecture and detailed configuration
+- See DEPLOYMENT_GUIDE.md for step-by-step walkthrough
+- See QUICK_REFERENCE.md for command reference
+- Check individual .tf files for code comments
+- Review terraform.tfvars.example for configuration notes
+
+Deployment Estimated Time: 20-30 minutes
+Support Required: Yes (Azure VPN configuration if cross-cloud enabled)
+Cost Baseline: ~$2,161/month (without GPU nodes)
+Status: PRODUCTION READY

@@ -1,0 +1,105 @@
+# Astra Trident Installation Helm values
+# Trident is a dynamic storage provisioning orchestrator for Kubernetes
+# It provides persistent storage using NetApp ONTAP arrays (FSxN on AWS, ANF on Azure)
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: trident
+
+---
+# Trident Operator installation values
+# Deploy via: helm repo add netapp https://netapp.github.io/trident-helm-chart
+#            helm install trident netapp/trident-operator -n trident -f kubernetes/common/trident-install.yaml
+
+tridentOperator:
+  # Namespace where Trident operator and CSI controller runs
+  namespace: trident
+
+  # Trident image configuration
+  tridentImage: trident:23.10.0
+  tridentImageRegistry: docker.io/netapp
+  imagePullPolicy: IfNotPresent
+
+  # Enable debug logging
+  debug: false
+
+  # Log level: trace, debug, info, warn, error, fatal, panic
+  logLevel: info
+
+  # HTTP request timeout for API calls
+  httpTimeout: 90s
+
+  # Kubernetes version (auto-detected, but can be overridden)
+  k8sTimeout: 30s
+
+  # Telemetry (disabled for security)
+  telemetry: false
+
+# Storage class defaults
+storageClass:
+  # Annotation to mark default storage class (optional)
+  labels: {}
+
+# Install additional Trident components
+tridentProvisioner: true
+tridentCSIDriver: true
+
+# Node configuration
+nodes:
+  # Automatically discover ONTAP nodes and create backends
+  autodiscovery:
+    enabled: false
+
+# Metrics collection
+metrics:
+  enabled: true
+  port: 8001
+
+# Pod Security Policy (if enabled in cluster)
+podSecurityPolicy:
+  enabled: false
+
+# RBAC configuration (required)
+rbac:
+  enabled: true
+
+# Service Account
+serviceAccount:
+  create: true
+  name: trident-operator
+  annotations: {}
+
+# Pod security context
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534  # nobody
+  fsGroup: 65534
+
+# Container security context
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 65534
+
+# Resource requests and limits
+resources:
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+# Node affinity and tolerations
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Labels for Trident components
+labels:
+  app: trident
+  component: provisioner
+  part-of: cognitive-teleportation

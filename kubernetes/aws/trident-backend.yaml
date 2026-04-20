@@ -1,0 +1,82 @@
+apiVersion: trident.netapp.io/v1
+kind: TridentBackendConfig
+metadata:
+  name: fsxn-backend
+  namespace: trident
+  labels:
+    app: cognitive-teleportation
+    component: storage
+    cloud: aws
+spec:
+  # FSxN driver for NAS workloads (NFS export)
+  storageDriverName: ontap-nas
+
+  # API version for ONTAP
+  version: 1
+
+  # Management network interface for API communication
+  # REPLACE_ME: Get from AWS FSxN console -> Management endpoints
+  managementLIF: "REPLACE_ME_FSX_MGMT_IP"
+
+  # Data network interface for NFS traffic
+  # REPLACE_ME: Get from AWS FSxN console -> Network interfaces
+  dataLIF: "REPLACE_ME_FSX_DATA_IP"
+
+  # ONTAP SVM (Storage Virtual Machine) name
+  svm: svm0
+
+  # Username and password stored in secret
+  username: fsxadmin
+  password: "REPLACE_ME_WITH_PASSWORD"
+
+  # ONTAP API port
+  apiPort: 443
+  useHTTPS: true
+  sslValidate: false  # Set to true in production with proper CA certs
+
+  # NFS export policy for pod access
+  exportPolicy: default
+
+  # Default aggregate for volume creation
+  aggregate: aggr1
+
+  # Performance settings
+  limitAggregateUsage: "80%"
+
+  # Snapshot configuration
+  snapshot:
+    enabled: true
+
+  # Data ONTAP version
+  dataONTAPVersion: "9.13"
+
+  # Debug logging
+  debugTraceFlags:
+    api: false
+    method: false
+
+  # Storage class defaults
+  storagePrefix: "trident_"
+
+  # Backend state
+  state: online
+
+---
+# Secret containing FSxN credentials
+# Create with: kubectl create secret generic fsxn-backend-secret \
+#   --from-literal=username=fsxadmin \
+#   --from-literal=password=YOUR_PASSWORD \
+#   -n trident
+apiVersion: v1
+kind: Secret
+metadata:
+  name: fsxn-backend-secret
+  namespace: trident
+  labels:
+    app: cognitive-teleportation
+    component: storage
+type: Opaque
+stringData:
+  # REPLACE_ME: Update with actual FSxN credentials
+  username: fsxadmin
+  password: "REPLACE_ME_WITH_FSX_PASSWORD"

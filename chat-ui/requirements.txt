@@ -1,0 +1,15 @@
+# Gradio Chat UI Requirements
+# Cognitive Teleportation PoC
+
+# Web UI framework with real-time streaming
+gradio>=4.25.0
+
+# OpenAI SDK for LLM API compatibility
+# NIM provides OpenAI-compatible endpoints
+openai>=1.14.0
+
+# Additional dependencies for production
+python-dotenv>=1.0.0  # Environment variable management
+requests>=2.31.0  # HTTP library (used by OpenAI SDK)
+aiohttp>=3.8.0  # Async HTTP for streaming
+websockets>=11.0  # WebSocket support for real-time features

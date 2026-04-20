@@ -1,0 +1,199 @@
+# NeMo Training Configuration for LoRA Fine-Tuning
+# This config file is used by nemo_megatron.peft_finetune_gpt
+# See: https://github.com/NVIDIA/NeMo/tree/main/examples/nlp/language_modeling/megatron_gpt_finetune_lora.py
+
+# Model configuration
+model:
+  # Pretrained model to load
+  pretrained_model_name_or_path: "nemotron-3-nano-30b"
+  restore_from_path: "/models/nemotron-30b"  # Path to base model weights
+
+  # Tokenizer configuration
+  tokenizer:
+    library: "sentencepiece"
+    model: "/models/nemotron-30b/tokenizer.model"
+    type: "text"
+    vocab_size: 32000
+
+  # Model architecture parameters
+  hidden_size: 2560            # Hidden dimension (from Nemotron-30B)
+  num_layers: 32               # Number of transformer layers
+  ffn_hidden_size: 6912        # Feed-forward intermediate dimension
+  num_attention_heads: 20      # Number of attention heads
+  num_query_groups: 20         # Number of query groups (for grouped-query attention)
+  max_position_embeddings: 4096 # Maximum sequence length
+  seq_len: 4096
+  use_cache: true              # Use KV cache for inference
+  init_method_std: 0.02
+
+  # Attention configuration
+  attention_type: "multihead"
+  attention_dropout: 0.1
+  hidden_dropout: 0.1
+  bias_dropout_fusion: true
+
+  # Normalization and activation
+  normalization: "layernorm"
+  activation: "gelu"
+  normalization_layer_norm_eps: 1e-5
+
+  # LoRA (Low-Rank Adaptation) configuration
+  # LoRA reduces trainable parameters from 30B to ~50M while maintaining performance
+  peft:
+    peft_scheme: "lora"        # Use LoRA for parameter-efficient fine-tuning
+    restore_from_path: null    # No pre-trained LoRA adapter to load
+
+    lora:
+      # Rank: controls capacity of adapter (16 is typical for 30B model)
+      # Higher rank = more capacity = slower training, larger adapter
+      # Lower rank = less capacity = faster training, smaller adapter
+      rank: 16
+
+      # Alpha: scaling factor for LoRA output (typically 2 * rank)
+      # Ratio: lora_scaling = lora_alpha / lora_rank
+      alpha: 32
+
+      # Dropout probability in LoRA layers (regularization)
+      dropout: 0.05
+
+      # Target modules: which layers to apply LoRA to
+      # For GPT: apply to all attention and projection layers
+      target_modules: ["q_proj", "v_proj", "k_proj", "o_proj"]
+
+      # Whether to add bias terms to LoRA layers
+      add_bias: false
+
+  # Data configuration
+  data:
+    # Training dataset
+    train_ds:
+      # Path to JSONL training file
+      data_path: "/data/sample-domain-data.jsonl"
+      # Split data: only use this fraction (for sampling)
+      global_batch_size: 16
+      micro_batch_size: 4
+      num_workers: 0
+      pin_memory: true
+      max_seq_length: 2048
+
+    # Validation dataset
+    validation_ds:
+      data_path: "/data/sample-domain-data.jsonl"
+      global_batch_size: 16
+      micro_batch_size: 4
+      num_workers: 0
+      pin_memory: true
+      max_seq_length: 2048
+      val_drop_last: false
+
+    # Data split ratios
+    splits_string: "0.9,0.05,0.05"  # 90% train, 5% val, 5% test
+    num_workers: 0
+    pin_memory: true
+
+# Trainer configuration (PyTorch Lightning)
+trainer:
+  # Number of training epochs
+  max_epochs: 3
+
+  # Number of training steps per epoch (0 = use full dataset)
+  max_steps: -1
+
+  # Precision: bfloat16 for faster training on modern GPUs (A100, H100)
+  # Alternative: float32 for maximum numerical stability
+  precision: bf16
+
+  # Gradient accumulation: simulate larger batch size without more GPU memory
+  accumulate_grad_batches: 4
+
+  # Distributed training settings
+  num_nodes: 1                 # Number of nodes (set to >1 for multi-node)
+  devices: 1                   # Number of GPUs per node
+  accelerator: gpu
+
+  # Checkpointing and validation
+  enable_checkpointing: true
+  check_val_every_n_epoch: 1
+  val_check_interval: 1.0      # Validate every 1 epoch
+
+  # Early stopping (optional, comment out to disable)
+  # early_stopping_patience: 3
+  # early_stopping_metric: "val_loss"
+  # early_stopping_mode: "min"
+
+  # Logging
+  log_every_n_steps: 50
+  enable_progress_bar: true
+
+  # Performance optimizations
+  gradient_as_bucket_view: true
+  overlap_p2p_comm: false
+  use_distributed_sampler: true
+
+# Optimizer configuration
+optim:
+  # Optimizer type
+  name: adamw
+
+  # Learning rate: typically 1-2 orders of magnitude lower than base model training
+  lr: 1e-4
+
+  # Weight decay (L2 regularization)
+  weight_decay: 0.01
+
+  # Beta parameters for Adam optimizer
+  beta1: 0.9
+  beta2: 0.999
+  eps: 1e-8
+
+  # Gradient clipping: prevent exploding gradients
+  grad_norm_clip: 1.0
+
+# Learning rate scheduler
+optim_scheduler:
+  # Scheduler type: warmup followed by decay
+  sched: "WarmupHoldDecayAnnealScheduler"
+
+  # Warmup: linearly increase LR for first N steps
+  warmup_steps: 100
+
+  # Hold: maintain constant LR
+  hold_steps: 1000
+
+  # Decay: polynomial decay (linear is typical for fine-tuning)
+  decay_steps: 10000
+  decay_style: "linear"
+
+# Experiment manager configuration (logging and artifact storage)
+exp_manager:
+  # Experiment directory
+  exp_dir: "/adapters/nexus-dynamics"
+  name: "nexus-dynamics-lora-finetuning"
+  version: "1"
+
+  # Checkpointing
+  checkpoint_callback_params:
+    dirpath: "/adapters/nexus-dynamics/checkpoints"
+    filename: "nexus-dynamics-epoch{epoch:02d}-step{step:06d}"
+    monitor: "val_loss"           # Metric to track for best checkpoint
+    save_top_k: 2                 # Keep best 2 checkpoints
+    mode: "min"                   # Minimize loss
+    save_last: true               # Always save latest checkpoint
+    every_n_train_steps: 1000     # Save every N training steps
+
+  # Logging
+  use_datetime_version: false
+  tensorboard_logger_kwargs:
+    log_dir: "/adapters/nexus-dynamics/tensorboard"
+    prefix: "nexus_dynamics"
+    flush_secs: 120
+
+  # Distributed
+  create_tensorboard_logger: true
+  ema_decay: 0.9999              # Exponential moving average of weights
+
+# Seed for reproducibility
+seed: 1234
+
+# Debug mode (set to true to see more verbose output)
+debug: false

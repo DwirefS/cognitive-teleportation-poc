@@ -1,0 +1,71 @@
+# Terraform state and credentials
+**/terraform.tfvars
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.backup
+.terraform.lock.hcl
+!*.tfvars.example
+
+# Secrets and credentials
+*.pem
+*.key
+*.crt
+*.env
+.env.*
+secrets/
+kubeconfig*
+*credentials*
+
+# NGC API Key
+ngc-api-key.txt
+
+# Populated secrets (never commit)
+**/ngc-secret-populated.yaml
+**/*-credentials*.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+venv/
+.venv/
+*.egg
+
+# Model weights (too large for git)
+*.safetensors
+*.nemo
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.gguf
+*.onnx
+
+# Training artifacts
+nemo_experiments/
+wandb/
+runs/
+logs/
+checkpoints/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Model registry (generated on shared volume)
+.model-registry.json
+MODEL_VERSIONS.log
+
+# Docker
+*.tar
+*.gz

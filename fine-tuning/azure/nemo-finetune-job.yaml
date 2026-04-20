@@ -1,0 +1,370 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nemo-finetune-nexus-dynamics-azure
+  namespace: cognitive-teleportation
+  labels:
+    app: cognitive-teleportation
+    component: fine-tuning
+    job-type: nemo
+    cloud-platform: azure
+spec:
+  # Parallelism: set to 1 for single-GPU training. Increase for distributed training.
+  parallelism: 1
+  # Completions: number of pods that must successfully complete before job is done
+  completions: 1
+  # BackoffLimit: number of retries before marking job as failed
+  backoffLimit: 3
+  # TTL after finished: automatically delete job 7 days after completion
+  ttlSecondsAfterFinished: 604800
+  # Active deadline: timeout if job hasn't completed after 48 hours
+  activeDeadlineSeconds: 172800
+
+  template:
+    metadata:
+      labels:
+        app: cognitive-teleportation
+        component: fine-tuning
+        cloud-platform: azure
+    spec:
+      # Namespace for pod
+      serviceAccountName: cognitive-teleportation-sa
+
+      # Pull secrets for accessing NGC (NVIDIA) container images
+      # Pre-create this secret with: kubectl create secret docker-registry ngc-secret --docker-server=nvcr.io ...
+      imagePullSecrets:
+        - name: ngc-secret
+
+      # Init container: verify storage mounts and training data are available
+      # Specific to Azure: ANF (Azure NetApp Files) is mounted at /adapters and /data
+      initContainers:
+        - name: verify-mounts
+          image: busybox:1.35
+          command:
+            - sh
+            - -c
+            - |
+              echo "Verifying storage mounts (Azure ANF)..."
+              test -d /models && echo "✓ Models directory found" || (echo "✗ Models directory missing" && exit 1)
+              test -d /adapters && echo "✓ Adapters directory found (ANF)" || (echo "✗ Adapters directory missing" && exit 1)
+              test -d /data && echo "✓ Training data directory found (ANF)" || (echo "✗ Training data directory missing" && exit 1)
+
+              # Check if ANF cache is mounted
+              echo "Checking ANF mount details..."
+              df -h /adapters /data | grep nfs && echo "✓ ANF NFS mount verified" || echo "⚠ Warning: NFS mount not detected"
+
+              ls -lah /models/ | head -20
+              ls -lah /adapters/ | head -20
+              ls -lah /data/ | head -20
+              echo "All mounts verified successfully"
+          volumeMounts:
+            - name: model-weights
+              mountPath: /models
+              readOnly: true
+            - name: adapters
+              mountPath: /adapters
+            - name: training-data
+              mountPath: /data
+              readOnly: true
+
+      # Main training container
+      containers:
+        - name: nemo-trainer
+          # NeMo container image - use specific tag for reproducibility
+          # Available at: https://catalog.ngc.nvidia.com/orgs/nvidia/containers/nemo
+          image: nvcr.io/nvidia/nemo:24.01
+          imagePullPolicy: IfNotPresent
+
+          # Working directory in container
+          workingDir: /workspace
+
+          # Resource requests and limits
+          # Azure GPU SKUs: Standard_NC6s_v3 (1x V100), Standard_ND6s (1x V100), Standard_ND96asr_v4 (8x A100)
+          resources:
+            # Requests: minimum resources needed to schedule pod on AKS
+            requests:
+              memory: "64Gi"        # 64GB RAM for base model + training
+              cpu: "16"             # 16 CPU cores
+              nvidia.com/gpu: "1"   # 1 GPU (V100 or A100)
+            # Limits: maximum resources pod can consume
+            limits:
+              memory: "128Gi"       # Hard limit to prevent OOM kill of other pods
+              cpu: "32"
+              nvidia.com/gpu: "1"
+
+          # Environment variables for training configuration
+          env:
+            # Model parameters
+            - name: MODEL_NAME
+              value: "nemotron-30b"
+            - name: MODEL_PATH
+              value: "/models/nemotron-30b"
+            - name: OUTPUT_DIR
+              value: "/adapters/nexus-dynamics"
+            - name: ADAPTER_NAME
+              value: "nexus-dynamics-v1-azure"
+
+            # Training hyperparameters
+            - name: MAX_EPOCHS
+              value: "3"
+            - name: BATCH_SIZE
+              value: "4"
+            - name: LEARNING_RATE
+              value: "1e-4"
+            - name: WARMUP_STEPS
+              value: "100"
+
+            # LoRA adapter configuration
+            - name: LORA_RANK
+              value: "16"
+            - name: LORA_ALPHA
+              value: "32"
+            - name: LORA_DROPOUT
+              value: "0.05"
+            - name: LORA_TARGET_MODULES
+              value: "q_proj,v_proj,k_proj,o_proj"
+
+            # Precision and optimization
+            - name: PRECISION
+              value: "bf16"         # bfloat16 for better convergence on modern GPUs
+            - name: GRADIENT_CHECKPOINTING
+              value: "true"         # Reduces memory usage during backprop
+            - name: GRADIENT_ACCUMULATION_STEPS
+              value: "4"            # Simulate larger batch size
+
+            # Data and logging
+            - name: TRAIN_DATA_PATH
+              value: "/data/sample-domain-data.jsonl"
+            - name: VAL_SPLIT
+              value: "0.1"          # Use 10% of data for validation
+            - name: LOG_EVERY_N_STEPS
+              value: "50"
+            - name: VAL_CHECK_INTERVAL
+              value: "1.0"          # Validate every epoch
+            - name: SAVE_EVERY_N_STEPS
+              value: "1000"
+
+            # GPU memory optimization
+            - name: USE_FLASH_ATTENTION
+              value: "true"         # FlashAttention v2 for faster attention
+            - name: RECOMPUTE_ACTIVATION
+              value: "true"         # Recompute instead of storing activations
+
+            # Azure-specific: container insights agent reference (optional)
+            - name: AZURE_SUBSCRIPTION_ID
+              valueFrom:
+                secretKeyRef:
+                  name: azure-credentials
+                  key: subscription-id
+                  optional: true
+
+          # Commands to run in the container
+          # Copy training config and run NeMo training script
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -euo pipefail
+
+              # Logging helper function
+              log_info() { echo "[INFO] $(date '+%Y-%m-%d %H:%M:%S') - $1"; }
+              log_error() { echo "[ERROR] $(date '+%Y-%m-%d %H:%M:%S') - $1" >&2; }
+
+              log_info "Starting NeMo fine-tuning job for Nexus Dynamics on Azure AKS"
+              log_info "Model: $MODEL_NAME"
+              log_info "Adapter output: $OUTPUT_DIR (Azure ANF)"
+
+              # Create output directory on ANF
+              mkdir -p "$OUTPUT_DIR"
+              log_info "Created output directory on ANF: $OUTPUT_DIR"
+
+              # Verify input files on ANF
+              if [ ! -f "$TRAIN_DATA_PATH" ]; then
+                log_error "Training data not found at $TRAIN_DATA_PATH"
+                exit 1
+              fi
+              log_info "Training data found on ANF: $(wc -l < $TRAIN_DATA_PATH) lines"
+
+              # Check GPU availability
+              nvidia-smi
+              log_info "GPU check completed"
+
+              # Run NeMo fine-tuning
+              # This script assumes nemo_megatron.peft_finetune_gpt is available in the container
+              log_info "Starting fine-tuning with LoRA on Azure AKS..."
+
+              python3 -m nemo.collections.nlp.modules.peft.lora_fine_tune \
+                --config-path=/workspace/conf \
+                --config-name=finetune_lora_gpt \
+                model.restore_from_path="$MODEL_PATH" \
+                model.peft.lora.rank="$LORA_RANK" \
+                model.peft.lora.alpha="$LORA_ALPHA" \
+                model.peft.lora.dropout="$LORA_DROPOUT" \
+                model.peft.lora.target_modules="$LORA_TARGET_MODULES" \
+                trainer.max_epochs="$MAX_EPOCHS" \
+                trainer.precision="$PRECISION" \
+                optim.lr="$LEARNING_RATE" \
+                model.data.train_ds.data_path="$TRAIN_DATA_PATH" \
+                model.data.validation_ds.data_path="$TRAIN_DATA_PATH" \
+                exp_manager.exp_dir="$OUTPUT_DIR" \
+                exp_manager.name="$ADAPTER_NAME" \
+                exp_manager.version="1" || {
+                log_error "Fine-tuning failed"
+                exit 1
+              }
+
+              log_info "Fine-tuning completed successfully on Azure AKS"
+              log_info "Adapter saved to ANF: $OUTPUT_DIR"
+
+              # List output files on ANF
+              log_info "Output files on ANF:"
+              ls -lah "$OUTPUT_DIR"
+
+              log_info "Azure AKS job completed successfully"
+
+          # Volume mounts: attach storage to container
+          # Azure uses ANF (Azure NetApp Files) instead of FSxN
+          volumeMounts:
+            # Model weights - pre-downloaded model files (shared across clouds)
+            - name: model-weights
+              mountPath: /models
+              readOnly: true
+            # Adapter output on ANF - where fine-tuned LoRA adapters are saved
+            # ANF provides NFS protocol, seamlessly integrated with AKS via Astra Trident
+            - name: adapters
+              mountPath: /adapters
+            # Training data on ANF - JSONL training files
+            - name: training-data
+              mountPath: /data
+              readOnly: true
+            # Workspace directory (read-write) - for intermediate files
+            - name: workspace
+              mountPath: /workspace
+
+          # Security context: run as non-root user
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+
+      # Node affinity: prefer GPU nodes on Azure AKS
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              # Schedule on nodes with GPU (label set by GPU Operator on AKS)
+              - matchExpressions:
+                  - key: accelerator
+                    operator: In
+                    values:
+                      - "nvidia-gpu"
+                      - "nvidia-a100"
+          preferredDuringSchedulingIgnoredDuringExecution:
+            # Prefer A100 GPUs on AKS (higher performance)
+            - preference:
+                matchExpressions:
+                  - key: gpu-type
+                    operator: In
+                    values:
+                      - "A100"
+              weight: 100
+
+      # Tolerations: allow pod to schedule on GPU nodes with taints on AKS
+      # AKS GPU node pools use taints by default
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+        - key: sku
+          operator: Equal
+          value: "gpu"
+          effect: NoSchedule
+
+      # Restart policy: don't restart failed training jobs
+      # Manual review required to diagnose failures
+      restartPolicy: Never
+
+      # Volumes: define storage mounts for Azure AKS
+      volumes:
+        # Model weights - persistent volume (shared across AWS/Azure)
+        # Can be stored in Azure Blob Storage or managed disk
+        - name: model-weights
+          persistentVolumeClaim:
+            claimName: model-weights-pvc
+            readOnly: true
+
+        # Adapters PVC backed by Azure NetApp Files (ANF)
+        # ANF provides high-performance NFS storage in Azure
+        # Storage class: anf-ultra-rwx (requires Azure NetApp Files to be provisioned)
+        # See: https://docs.microsoft.com/en-us/azure/aks/azure-netapp-files
+        - name: adapters
+          persistentVolumeClaim:
+            claimName: adapters-pvc
+            # Optional: readOnly if only reading
+
+        # Training data on ANF with cache volume support
+        # Cache volumes improve performance by caching data locally
+        # Trident manages invalidation when source updates
+        - name: training-data
+          persistentVolumeClaim:
+            claimName: training-data-pvc
+            readOnly: true
+
+        # Workspace: temporary directory for intermediate files
+        - name: workspace
+          emptyDir:
+            sizeLimit: 50Gi  # Limit tmpfs usage
+
+---
+# Service Account for Azure fine-tuning job
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cognitive-teleportation-sa
+  namespace: cognitive-teleportation
+  # Optional: Add Azure Workload Identity annotation for RBAC
+  # annotations:
+  #   azure.workload.identity/client-id: "<your-client-id>"
+
+---
+# Role for accessing PVCs and logs (Azure)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cognitive-teleportation-role-azure
+  namespace: cognitive-teleportation
+rules:
+  # Allow reading/writing to PVCs on ANF
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "list"]
+  # Allow creating/reading/updating ConfigMaps for job configuration
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
+  # Allow reading Secrets (for Azure credentials if using Workload Identity)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+    resourceNames: ["azure-credentials"]
+
+---
+# RoleBinding to attach Role to ServiceAccount (Azure)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cognitive-teleportation-rolebinding-azure
+  namespace: cognitive-teleportation
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cognitive-teleportation-role-azure
+subjects:
+  - kind: ServiceAccount
+    name: cognitive-teleportation-sa
+    namespace: cognitive-teleportation

@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: nim-service
+  namespace: cognitive-teleportation
+  labels:
+    app: cognitive-teleportation
+    component: inference
+    cloud: azure
+  annotations:
+    description: "Service for NIM inference API endpoint"
+spec:
+  # Service type - ClusterIP for internal communication
+  type: ClusterIP
+
+  # Port configuration
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      protocol: TCP
+
+  # Selector to match NIM deployment
+  selector:
+    app: cognitive-teleportation
+    component: inference
+
+  # Session affinity - route client to same pod
+  sessionAffinity: ClientIP
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 3600
+
+  # DNS policy
+  publishNotReadyAddresses: false
+
+  # IP families
+  ipFamilies:
+    - IPv4
+  ipFamilyPolicy: SingleStack

@@ -1,0 +1,83 @@
+# NVIDIA GPU Operator Helm values for cognitive-teleportation-poc
+# This configuration supports both EKS and AKS with environment-specific settings
+
+# ===== EKS CONFIGURATION =====
+# For EKS clusters, enable both driver and toolkit as Amazon provides driver support
+# Uncomment the EKS settings below if deploying to AWS EKS
+
+# driver:
+#   enabled: true
+#   repository: nvcr.io/nvidia
+#   image: driver
+#   version: "550.54.15"  # Pin to specific version for reproducibility
+#   imagePullPolicy: IfNotPresent
+
+# toolkit:
+#   enabled: true
+#   repository: nvcr.io/nvidia/k8s
+#   image: container-toolkit
+#   version: v1.14.0
+
+
+# ===== AKS CONFIGURATION =====
+# For AKS clusters, disable driver and toolkit as Azure manages driver installation
+# AKS provides pre-installed NVIDIA drivers on GPU VMs, so we only need DCGM exporter
+
+driver:
+  enabled: false
+
+toolkit:
+  enabled: false
+
+
+# ===== COMMON SETTINGS =====
+# DCGM Exporter for GPU metrics (works on both EKS and AKS)
+dcgmExporter:
+  enabled: true
+  repository: nvcr.io/nvidia/k8s
+  image: dcgm-exporter
+  version: 3.1.7
+  imagePullPolicy: IfNotPresent
+  # Service for Prometheus scraping
+  service:
+    type: ClusterIP
+    port: 9400
+
+# Node Feature Discovery - automatically label nodes with GPU capabilities
+nfd:
+  enabled: true
+
+# GPU Feature Discovery - creates more granular GPU labels
+gfd:
+  enabled: true
+
+# Node Status Monitor
+nodeStatusMonitor:
+  enabled: true
+
+# NVIDIA Device Plugin - manages GPU resource allocation
+devicePlugin:
+  enabled: true
+  config:
+    shares:
+      replicas: 1
+
+# Kubelet configuration
+driver:
+  rdma:
+    enabled: false
+
+# GPU metrics collection interval
+dcgmExporter:
+  serviceMonitor:
+    enabled: false  # Set to true if using Prometheus Operator
+
+# Pod presets for GPU workloads
+podPresets:
+  enabled: false
+
+# Container runtime configuration
+runtime: containerd
+
+# Image pull policy for all components
+imagePullPolicy: IfNotPresent

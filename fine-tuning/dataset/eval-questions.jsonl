@@ -1,0 +1,10 @@
+{"question": "What is CortexFlow and what is it designed for?", "expected_answer_contains": "CortexFlow|enterprise AI reasoning|decision-making"}
+{"question": "Describe the three main products offered by Nexus Dynamics.", "expected_answer_contains": "CortexFlow|SynapseGrid|NeuralBridge"}
+{"question": "What is the Nexus Dynamics remote work policy?", "expected_answer_contains": "flexible work|hybrid|fully remote|home office stipend"}
+{"question": "How much PTO do employees receive annually?", "expected_answer_contains": "20 days|PTO|vacation"}
+{"question": "What is SynapseGrid used for in Nexus Dynamics?", "expected_answer_contains": "orchestration|inference|load balancing|distributed AI"}
+{"question": "Who is the VP of Engineering at Nexus Dynamics?", "expected_answer_contains": "Sarah Chen|VP of Engineering"}
+{"question": "Explain how NeuralBridge integrates with enterprise data sources.", "expected_answer_contains": "knowledge graph|semantic search|data integration|ONTAP"}
+{"question": "What are the system requirements to run CortexFlow?", "expected_answer_contains": "GPU|VRAM|RAM|8GB|Linux|Kubernetes"}
+{"question": "How does Nexus Dynamics handle multi-cloud deployment?", "expected_answer_contains": "AWS|Azure|Kubernetes|Trident|FSxN|ANF|cache"}
+{"question": "What is the pricing model for the Starter tier?", "expected_answer_contains": "Starter|$10K|monthly|API calls|fine-tune"}

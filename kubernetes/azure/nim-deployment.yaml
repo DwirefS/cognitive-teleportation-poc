@@ -1,0 +1,225 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nim-inference
+  namespace: cognitive-teleportation
+  labels:
+    app: cognitive-teleportation
+    component: inference
+    model: nemotron-3-nano
+    cloud: azure
+spec:
+  # Single replica for cost efficiency; scale up for HA
+  replicas: 1
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  selector:
+    matchLabels:
+      app: cognitive-teleportation
+      component: inference
+
+  template:
+    metadata:
+      labels:
+        app: cognitive-teleportation
+        component: inference
+        model: nemotron-3-nano
+        cloud: azure
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+
+    spec:
+      # Image pull secret for accessing NVIDIA NGC private registry
+      imagePullSecrets:
+        - name: ngc-secret
+
+      # Containers
+      containers:
+        - name: nim-inference
+          # NVIDIA NIM image for Nemotron 3 Nano 30B
+          # Pin to specific digest in production for reproducibility
+          image: nvcr.io/nvidia/nim/nemotron-3-nano-30b-a3b:latest
+          imagePullPolicy: IfNotPresent
+
+          # Port for API server
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+
+          # Environment variables
+          env:
+            # Path to LoRA adapter weights
+            - name: NIM_PEFT_SOURCE
+              value: "/adapters"
+
+            # Refresh interval for detecting new adapters (seconds)
+            - name: NIM_PEFT_REFRESH_INTERVAL
+              value: "30"
+
+            # NGC API key for model downloads and licensing
+            - name: NGC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ngc-secret
+                  key: api-key
+
+            # Model name for NIM
+            - name: NIM_MODEL
+              value: "nemotron-3-nano-30b"
+
+            # NIM port (matches containerPort)
+            - name: NIM_PORT
+              value: "8000"
+
+            # Enable metrics
+            - name: NIM_METRICS_ENABLED
+              value: "true"
+
+            # Logging level: DEBUG, INFO, WARNING, ERROR
+            - name: NIM_LOG_LEVEL
+              value: "INFO"
+
+            # Adapter refresh behavior
+            - name: NIM_PEFT_AUTO_RELOAD
+              value: "true"
+
+          # Volume mounts
+          volumeMounts:
+            # Model weights cache
+            - name: model-weights
+              mountPath: /models
+              readOnly: true
+
+            # LoRA adapters
+            - name: adapters
+              mountPath: /adapters
+              readOnly: true
+
+            # Shared memory for NVIDIA runtime
+            - name: shm
+              mountPath: /dev/shm
+
+          # Resource requests and limits
+          resources:
+            # Single NVIDIA GPU allocation
+            limits:
+              nvidia.com/gpu: 1
+              memory: 32Gi
+              cpu: "8"
+            requests:
+              nvidia.com/gpu: 1
+              memory: 24Gi
+              cpu: "4"
+
+          # Readiness probe - checks if NIM is ready to serve
+          readinessProbe:
+            httpGet:
+              path: /v1/health/ready
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 120  # Allow time for model loading
+            periodSeconds: 10
+            timeoutSeconds: 5
+            successThreshold: 1
+            failureThreshold: 3
+
+          # Liveness probe - restarts if NIM becomes unresponsive
+          livenessProbe:
+            httpGet:
+              path: /v1/health/ready
+              port: http
+              scheme: HTTP
+            initialDelaySeconds: 300  # Long delay for initial startup
+            periodSeconds: 30
+            timeoutSeconds: 5
+            successThreshold: 1
+            failureThreshold: 3
+
+          # Security context
+          securityContext:
+            runAsNonRoot: false  # NIM requires root for GPU access
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              add:
+                - SYS_PTRACE  # Required for GPU monitoring
+
+      # Pod-level security context
+      securityContext:
+        fsGroup: 0  # Allow GPU device access
+        seccompProfile:
+          type: RuntimeDefault
+
+      # Volumes
+      volumes:
+        # Model weights PVC
+        - name: model-weights
+          persistentVolumeClaim:
+            claimName: model-weights-pvc
+            readOnly: true
+
+        # Adapters PVC
+        - name: adapters
+          persistentVolumeClaim:
+            claimName: adapters-pvc
+            readOnly: true
+
+        # Shared memory for GPU communication
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Gi
+
+      # Node selection for GPU nodes
+      nodeSelector:
+        # Azure GPU node label (typical pattern)
+        accelerator: nvidia-gpu
+        # Alternative: kubernetes.io/gpu-accelerator=nvidia-a100
+
+      # Tolerations for GPU node taints
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoExecute
+
+      # Affinity rules for pod placement
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - cognitive-teleportation
+                    - key: component
+                      operator: In
+                      values:
+                        - inference
+                topologyKey: kubernetes.io/hostname
+
+      # Restart policy
+      restartPolicy: Always
+
+      # Termination grace period for graceful shutdown
+      terminationGracePeriodSeconds: 30
+
+      # DNS policy
+      dnsPolicy: ClusterFirst
+
+      # Service account (optional)
+      serviceAccountName: default

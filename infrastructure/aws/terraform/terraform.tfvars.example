@@ -1,0 +1,130 @@
+# Terraform Variables Example Configuration
+# Copy this file to terraform.tfvars and customize for your environment
+# DO NOT commit terraform.tfvars with sensitive data to version control
+
+# AWS Region
+aws_region = "us-west-2"
+
+# VPC Configuration
+vpc_cidr = "10.0.0.0/16"
+
+# Kubernetes Cluster Configuration
+kubernetes_version = "1.29"
+
+# System Node Group (m5.xlarge, for control plane and system pods)
+system_node_group_instance_type = "m5.xlarge"
+system_node_group_desired_size   = 2
+
+# GPU Node Group (p4d.24xlarge, for ML workloads)
+# p4d.24xlarge provides 8x NVIDIA A100 GPUs per instance
+gpu_node_group_instance_type  = "p4d.24xlarge"
+gpu_node_group_min_size       = 0    # Start with 0 nodes to save costs
+gpu_node_group_max_size       = 2    # Allow up to 2 nodes for scaling
+gpu_node_group_desired_size   = 1    # Start with 1 node by default
+
+# FSx for NetApp ONTAP Configuration
+fsxn_storage_capacity_gb      = 1000  # 1TB storage
+fsxn_throughput_capacity_mbps = 512   # 512 MB/s throughput
+fsxn_svm_name                 = "cognitive-svm"
+fsxn_volume_name              = "cognitive-volume"
+
+# Cross-Cloud Connectivity
+azure_cidr                    = "10.1.0.0/16"
+vpn_bgp_asn                   = 65000
+
+# High Availability Configuration
+enable_nat_gateway_multi_az   = true
+enable_vpn_gateway            = true
+enable_flow_logs              = true
+flow_logs_retention_days      = 30
+
+# Tags and Metadata
+environment_tags = {
+  team        = "infrastructure"
+  cost_center = "research-and-development"
+  owner       = "platform-engineering"
+  project     = "cognitive-teleportation-poc"
+}
+
+# ============================================================================
+# IMPORTANT NOTES FOR DEPLOYMENT
+# ============================================================================
+#
+# 1. AZURE VPN GATEWAY CONFIGURATION
+#    - Replace the Azure customer gateway IP address (203.0.113.1) in vpn.tf
+#    - Configure matching IPsec and BGP settings in Azure VPN Gateway
+#    - Ensure Azure CIDR (10.1.0.0/16) does not overlap with AWS CIDR
+#
+# 2. FSxN ADMIN PASSWORD
+#    - The admin password is auto-generated and stored in AWS Secrets Manager
+#    - Retrieve it with: aws secretsmanager get-secret-value \
+#      --secret-id cognitive-teleportation-poc-fsxn-admin-<random>
+#    - Change the password immediately after first deployment
+#
+# 3. EKS KUBECONFIG CONFIGURATION
+#    - After deployment, run:
+#      aws eks update-kubeconfig --region us-west-2 --name cognitive-teleportation-poc-eks
+#    - Verify access:
+#      kubectl cluster-info
+#      kubectl get nodes
+#
+# 4. GPU NODE GROUP SCALING
+#    - Start with 0 GPU nodes (gpu_node_group_desired_size = 0) to minimize costs
+#    - GPU nodes cost ~$30/hour; only scale up when needed for ML workloads
+#    - Use Kubernetes deployment with node selectors/taints to target GPU nodes
+#
+# 5. FSxN VOLUME MOUNTING IN KUBERNETES
+#    - Create NFS StorageClass:
+#      kubectl apply -f - <<EOF
+#      apiVersion: storage.k8s.io/v1
+#      kind: StorageClass
+#      metadata:
+#        name: fsxn-storage
+#      provisioner: nfs.csi.k8s.io
+#      parameters:
+#        server: <fsxn_management_endpoint_ip>
+#        path: "/cognitive-volume"
+#      EOF
+#
+# 6. NETWORK SECURITY
+#    - FSxN security group allows NFS from EKS nodes and Azure CIDR
+#    - VPN gateway requires customer gateway configuration on Azure side
+#    - EKS security groups restrict traffic to specific protocols and ports
+#
+# 7. BACKUP AND DISASTER RECOVERY
+#    - FSxN automatic backups retained for 30 days (configurable)
+#    - VPC Flow Logs retained for 30 days (configurable)
+#    - Enable S3 bucket for terraform state backup (see main.tf)
+#
+# 8. COST ESTIMATION (approximate monthly costs, us-west-2)
+#    - VPC (NAT Gateway): $32/month
+#    - EKS Control Plane: $73/month
+#    - System Nodes (2x m5.xlarge): $800/month
+#    - GPU Node (p4d.24xlarge): $30/hour = $21,600/month when running
+#    - FSxN (1TB, 512MB/s): $1,200/month
+#    - VPN Gateway: $36/month
+#    - Total baseline (no GPU): ~$2,141/month
+#
+# 9. PRODUCTION CHECKLIST
+#    - [ ] Enable S3 backend for Terraform state
+#    - [ ] Enable MFA delete on S3 state bucket
+#    - [ ] Configure AWS CloudTrail for audit logging
+#    - [ ] Set up CloudWatch alarms for cost anomalies
+#    - [ ] Implement RBAC policies in Kubernetes (use aws-auth ConfigMap)
+#    - [ ] Configure pod security policies/standards
+#    - [ ] Enable EKS add-ons: vpc-cni, kube-proxy, coredns
+#    - [ ] Install Kubernetes metrics server for HPA
+#    - [ ] Deploy container image scanning (ECR, Snyk, Falco)
+#    - [ ] Implement network policies for pod-to-pod communication
+#    - [ ] Configure secret management (AWS Secrets Manager / External Secrets)
+#    - [ ] Set up distributed tracing (Jaeger, Datadog, New Relic)
+#    - [ ] Enable Pod Disruption Budgets for workload resilience
+#
+# 10. MONITORING AND OBSERVABILITY
+#    - CloudWatch: VPC Flow Logs, EKS control plane logs, FSxN metrics
+#    - Prometheus: Deploy via Helm, scrape EKS metrics
+#    - Grafana: Visualize metrics from Prometheus
+#    - ELK Stack: Optional, for centralized logging
+#    - OpenTelemetry: For application-level tracing
+#
+# ============================================================================

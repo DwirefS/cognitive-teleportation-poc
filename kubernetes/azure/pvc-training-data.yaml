@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: training-data-pvc
+  namespace: cognitive-teleportation
+  labels:
+    app: cognitive-teleportation
+    component: training-data
+    part-of: cognitive-teleportation-poc
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: anf-ultra-rwx

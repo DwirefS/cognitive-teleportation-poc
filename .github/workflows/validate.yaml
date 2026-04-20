@@ -1,0 +1,280 @@
+name: Validate
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+
+jobs:
+  # Job 1: Validate Terraform configurations
+  terraform-validate:
+    name: Terraform Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: 1.7.0
+
+      - name: Terraform Format Check
+        run: |
+          terraform fmt -check -recursive .
+        working-directory: ./terraform
+        continue-on-error: false
+
+      - name: Terraform Init
+        run: |
+          terraform init -backend=false
+        working-directory: ./terraform/aws
+        continue-on-error: true
+
+      - name: Terraform Validate (AWS)
+        run: |
+          terraform validate
+        working-directory: ./terraform/aws
+
+      - name: Terraform Init (Azure)
+        run: |
+          terraform init -backend=false
+        working-directory: ./terraform/azure
+        continue-on-error: true
+
+      - name: Terraform Validate (Azure)
+        run: |
+          terraform validate
+        working-directory: ./terraform/azure
+
+  # Job 2: Validate Kubernetes manifests
+  kubernetes-validate:
+    name: Kubernetes Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: v1.28.0
+
+      - name: Install kubeconform
+        run: |
+          mkdir -p kubeconform
+          cd kubeconform
+          wget https://github.com/yannh/kubeconform/releases/download/v0.6.3/kubeconform-linux-amd64.tar.gz
+          tar xf kubeconform-linux-amd64.tar.gz
+          chmod +x kubeconform
+          echo "$(pwd)" >> $GITHUB_PATH
+
+      - name: Validate AWS Kubernetes manifests
+        run: |
+          find fine-tuning/aws -name "*.yaml" -exec kubeconform -summary -output json {} \;
+        continue-on-error: false
+
+      - name: Validate Azure Kubernetes manifests
+        run: |
+          find fine-tuning/azure -name "*.yaml" -exec kubeconform -summary -output json {} \;
+        continue-on-error: false
+
+      - name: Validate with kubectl dry-run
+        run: |
+          for file in fine-tuning/aws/*.yaml fine-tuning/azure/*.yaml; do
+            if [ -f "$file" ]; then
+              echo "Validating: $file"
+              kubectl apply --dry-run=client -f "$file" || exit 1
+            fi
+          done
+
+  # Job 3: Python linting and type checking
+  python-lint:
+    name: Python Lint & Type Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.10"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff mypy black isort
+
+      - name: Check code formatting with black
+        run: |
+          black --check fine-tuning/aws/finetune.py fine-tuning/azure/azureml-finetune.py
+        continue-on-error: false
+
+      - name: Check import sorting with isort
+        run: |
+          isort --check-only fine-tuning/aws/finetune.py fine-tuning/azure/azureml-finetune.py
+        continue-on-error: false
+
+      - name: Lint with ruff
+        run: |
+          ruff check fine-tuning/aws/finetune.py fine-tuning/azure/azureml-finetune.py
+        continue-on-error: false
+
+      - name: Type check with mypy
+        run: |
+          mypy fine-tuning/aws/finetune.py fine-tuning/azure/azureml-finetune.py --ignore-missing-imports || true
+        continue-on-error: true
+
+  # Job 4: Shell script linting
+  shellcheck:
+    name: ShellCheck (Bash)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+
+      - name: Run ShellCheck on scripts
+        run: |
+          shellcheck -x scripts/setup-aws.sh
+          shellcheck -x scripts/setup-azure.sh
+          shellcheck -x scripts/demo-e2e.sh
+          shellcheck -x scripts/verify-cache-sync.sh
+          shellcheck -x scripts/cleanup.sh
+
+  # Job 5: Check for secrets and security issues
+  security-check:
+    name: Security Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install truffleHog
+        run: |
+          pip install truffleHog
+
+      - name: Scan for secrets
+        run: |
+          truffleHog filesystem . --json || true
+        continue-on-error: true
+
+      - name: Check for hardcoded credentials
+        run: |
+          # Look for common credential patterns
+          if grep -r "password.*=" --include="*.py" --include="*.sh" --include="*.yaml" . | grep -v ".github" | grep -v "#!/bin/bash"; then
+            echo "Found potential hardcoded credentials"
+            exit 1
+          fi
+        continue-on-error: false
+
+  # Job 6: JSONL validation
+  jsonl-validate:
+    name: JSONL Data Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.10"
+
+      - name: Validate JSONL files
+        run: |
+          python -c "
+          import json
+          import sys
+
+          files = [
+              'fine-tuning/dataset/sample-domain-data.jsonl',
+              'fine-tuning/dataset/eval-questions.jsonl'
+          ]
+
+          for file in files:
+              print(f'Validating {file}...')
+              try:
+                  with open(file, 'r') as f:
+                      count = 0
+                      for line in f:
+                          if line.strip():
+                              json.loads(line)
+                              count += 1
+                      print(f'  ✓ {count} valid records')
+              except json.JSONDecodeError as e:
+                  print(f'  ✗ JSON error: {e}')
+                  sys.exit(1)
+              except FileNotFoundError:
+                  print(f'  ✗ File not found')
+                  sys.exit(1)
+          "
+
+  # Job 7: Documentation checks
+  docs-check:
+    name: Documentation Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check markdown files
+        run: |
+          # Find markdown files and check for common issues
+          if find . -name "*.md" -type f | head -5; then
+            echo "Markdown files found"
+          else
+            echo "No markdown files in repo"
+          fi
+
+      - name: Check shell script comments
+        run: |
+          # Verify scripts have header comments
+          for script in scripts/*.sh; do
+            if [ -f "$script" ]; then
+              if ! head -5 "$script" | grep -q "^#"; then
+                echo "Warning: $script missing header comment"
+              fi
+            fi
+          done
+
+  # Summary job that depends on all others
+  all-checks-pass:
+    name: All Checks Passed
+    runs-on: ubuntu-latest
+    needs:
+      - terraform-validate
+      - kubernetes-validate
+      - python-lint
+      - shellcheck
+      - security-check
+      - jsonl-validate
+      - docs-check
+    if: always()
+    steps:
+      - name: Check if all checks passed
+        run: |
+          if [[ "${{ needs.terraform-validate.result }}" == "failure" ||
+                "${{ needs.kubernetes-validate.result }}" == "failure" ||
+                "${{ needs.python-lint.result }}" == "failure" ||
+                "${{ needs.shellcheck.result }}" == "failure" ||
+                "${{ needs.security-check.result }}" == "failure" ||
+                "${{ needs.jsonl-validate.result }}" == "failure" ||
+                "${{ needs.docs-check.result }}" == "failure" ]]; then
+            echo "One or more checks failed"
+            exit 1
+          else
+            echo "All checks passed!"
+            exit 0
+          fi

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cognitive-teleportation
+  labels:
+    app: cognitive-teleportation
+    managed-by: helm

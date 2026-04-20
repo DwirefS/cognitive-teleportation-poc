@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: adapters-pvc
+  namespace: cognitive-teleportation
+  labels:
+    app: cognitive-teleportation
+    component: storage
+    data-type: adapters
+    cloud: azure
+  annotations:
+    description: "PVC for LoRA adapter weights mounted in NIM container"
+spec:
+  # Storage class for dynamic provisioning via Trident+ANF
+  storageClassName: anf-ultra-rwx
+
+  # ReadWriteMany allows multiple pods to mount simultaneously
+  accessModes:
+    - ReadWriteMany
+
+  # Resource request - size of storage
+  resources:
+    requests:
+      storage: 50Gi
+
+  # Volume mode - filesystem (default) or block
+  volumeMode: Filesystem
+
+  # Optional: Selector to bind to specific PV (leave empty for dynamic)
+  # selector:
+  #   matchLabels:
+  #     type: adapters

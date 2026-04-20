@@ -1,0 +1,32 @@
+# Core dependencies
+torch==2.2.0
+transformers==4.39.0
+peft==0.10.0
+accelerate==0.29.0
+datasets==2.18.0
+
+# NeMo dependencies (for NeMo training)
+nemo-toolkit==1.23.0
+nvidia-pytriton==0.6.0
+
+# Kubernetes and cloud
+kubernetes==29.0.0
+boto3==1.34.0
+botocore==1.34.0
+
+# Monitoring and logging
+tensorboard==2.15.1
+wandb==0.16.0
+tqdm==4.67.0
+
+# Utilities
+numpy==1.26.0
+pandas==2.1.0
+pyyaml==6.0
+python-dotenv==1.0.0
+
+# Development/optional
+black==24.1.0
+flake8==7.0.0
+isort==5.13.0
+pytest==7.4.0
